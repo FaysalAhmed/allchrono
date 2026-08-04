@@ -36,7 +36,6 @@ export function SellerAuthBanner({
   useEffect(() => {
     const token = getAuthToken();
     if (token && !user) {
-      // Decode or retrieve existing token status
       setUser({
         id: 'seller-id',
         email: 'seller@allchrono.dev',

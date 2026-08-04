@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api, SellerTradeProjection, Watch } from '@/lib/api';
 import { SellerAuthBanner } from '@/components/SellerAuthBanner';
@@ -20,7 +20,7 @@ export default function SellerDashboardPage() {
   // Submit for Auth CTA loading state
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -40,11 +40,11 @@ export default function SellerDashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   const handleSubmitForAuth = async (tradeId: string) => {
     setActionLoadingId(tradeId);

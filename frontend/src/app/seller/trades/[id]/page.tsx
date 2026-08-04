@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api, PassportResponse, SellerTradeProjection } from '@/lib/api';
 
@@ -19,7 +19,7 @@ export default function SellerTradeDetailPage({
   const [trackingNumber, setTrackingNumber] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchTradeDetails = async () => {
+  const fetchTradeDetails = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -39,12 +39,11 @@ export default function SellerTradeDetailPage({
     } finally {
       setLoading(false);
     }
-  };
+  }, [params.id]);
 
   useEffect(() => {
     fetchTradeDetails();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.id]);
+  }, [fetchTradeDetails]);
 
   const handleSubmitForAuth = async () => {
     if (!trade) return;
