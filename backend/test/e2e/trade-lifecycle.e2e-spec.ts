@@ -1,0 +1,361 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { AppModule } from '../../src/app.module';
+import { RolesGuard } from '../../src/trading/guards/roles.guard';
+import { ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { ROLES_KEY } from '../../src/trading/decorators/roles.decorator';
+import { Request } from 'express';
+
+jest.setTimeout(30000);
+
+const createMockGuard = () => ({
+  canActivate(context: ExecutionContext): boolean {
+    const requiredRoles = Reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (!requiredRoles || requiredRoles.length === 0) {
+      return true;
+    }
+
+    const req = context.switchToHttp().getRequest<
+      Request & { user: { sub: string; roles: string[] } }
+    >();
+    const userId = req.headers['x-test-user-id'] as string | undefined;
+    const rolesHeader = req.headers['x-test-roles'] as string | undefined;
+
+    if (userId && rolesHeader) {
+      req.user = { sub: userId, roles: rolesHeader.split(',') };
+    }
+
+    const user = req.user;
+
+    if (!user) {
+      throw new ForbiddenException('Insufficient role');
+    }
+
+    if (user.roles.some((role) => requiredRoles.includes(role))) {
+      return true;
+    }
+
+    throw new ForbiddenException('Insufficient role');
+  },
+});
+
+describe('Trade lifecycle (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let sellerId: string;
+  let buyerId: string;
+  let authenticatorId: string;
+  let watchId: string;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideGuard(RolesGuard)
+      .useValue(createMockGuard())
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    await app.init();
+
+    prisma = moduleRef.get(PrismaService);
+
+    const seller = await prisma.user.create({
+      data: {
+        email: 'seller-e2e@test.com',
+        password: 'password',
+        firstName: 'Seller',
+        lastName: 'Test',
+        roles: ['SELLER'],
+      },
+    });
+    sellerId = seller.id;
+
+    const buyer = await prisma.user.create({
+      data: {
+        email: 'buyer-e2e@test.com',
+        password: 'password',
+        firstName: 'Buyer',
+        lastName: 'Test',
+        roles: ['BUYER'],
+      },
+    });
+    buyerId = buyer.id;
+
+    const authenticator = await prisma.user.create({
+      data: {
+        email: 'auth-e2e@test.com',
+        password: 'password',
+        firstName: 'Auth',
+        lastName: 'Test',
+        roles: ['AUTHENTICATOR'],
+      },
+    });
+    authenticatorId = authenticator.id;
+
+    const passport = await prisma.passport.create({
+      data: { serialNumber: 'E2E-SN-001' },
+    });
+
+    const watch = await prisma.watch.create({
+      data: {
+        referenceNumber: 'E2E-REF-001',
+        brand: 'Rolex',
+        model: 'Submariner',
+        askingPrice: 10000,
+        condition: 'MINT',
+        photos: ['https://example.com/rolex.jpg'],
+        serialNumber: 'E2E-SN-001',
+        sellerId,
+        passportId: passport.id,
+      },
+    });
+    watchId = watch.id;
+  });
+
+  afterAll(async () => {
+    await prisma.trade.deleteMany({ where: { watchId } });
+    await prisma.watch.delete({ where: { id: watchId } });
+    await prisma.passport.delete({ where: { id: (await prisma.watch.findUnique({ where: { id: watchId } }))?.passportId || '' } }).catch(() => {});
+    await prisma.user.deleteMany({
+      where: { email: { in: ['seller-e2e@test.com', 'buyer-e2e@test.com', 'auth-e2e@test.com'] } },
+    });
+    await app.close();
+  });
+
+  it('POST /trades creates a DRAFT trade against an available watch', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/trades')
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .send({ watchId })
+      .expect(201);
+
+    expect(res.body).toMatchObject({
+      state: 'DRAFT',
+      watch: { id: watchId },
+      seller: { id: sellerId },
+      buyer: { id: buyerId },
+      grossPrice: 10000,
+    });
+    expect(res.body.commission).toBe(700);
+    expect(res.body.netPayout).toBe(9300);
+
+    const tradeId = res.body.id;
+    (global as any).__tradeId = tradeId;
+  });
+
+  it('POST /trades/:id/submit-for-auth moves to PENDING_AUTH', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/submit-for-auth`)
+      .set('x-test-user-id', sellerId)
+      .set('x-test-roles', 'SELLER')
+      .expect(201);
+
+    expect(res.body.state).toBe('PENDING_AUTH');
+  });
+
+  it('POST /trades/:id/authentication-verdict PASS moves to AUTH_PASSED', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/authentication-verdict`)
+      .set('x-test-user-id', authenticatorId)
+      .set('x-test-roles', 'AUTHENTICATOR')
+      .send({ verdict: 'PASS', notes: 'Looks good', photoHashes: [] })
+      .expect(201);
+
+    expect(res.body.state).toBe('AUTH_PASSED');
+    expect(res.body.authReport).toBeDefined();
+    expect(res.body.authReport.verdict).toBe('PASS');
+  });
+
+  it('POST /trades/:id/fund-escrow moves to ESCROW_FUNDED', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/fund-escrow`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .set('idempotency-key', 'key-1')
+      .send({ amount: 10000 })
+      .expect(201);
+
+    expect(res.body.state).toBe('ESCROW_FUNDED');
+    expect(res.body.buyerFundedAmount).toBe(10000);
+    expect(res.body.shipmentSlaDeadline).toBeDefined();
+  });
+
+  it('POST /trades/:id/fund-escrow is idempotent on same key + body', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/fund-escrow`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .set('idempotency-key', 'key-1')
+      .send({ amount: 10000 })
+      .expect(200);
+
+    expect(res.body.state).toBe('ESCROW_FUNDED');
+  });
+
+  it('POST /trades/:id/fund-escrow returns 409 on same key + different body', async () => {
+    const tradeId = (global as any).__tradeId;
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/fund-escrow`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .set('idempotency-key', 'key-1')
+      .send({ amount: 9999 })
+      .expect(409);
+  });
+
+  it('POST /trades/:id/mark-shipped moves to SHIPPED', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/mark-shipped`)
+      .set('x-test-user-id', sellerId)
+      .set('x-test-roles', 'SELLER')
+      .send({ trackingNumber: 'TRK-12345' })
+      .expect(201);
+
+    expect(res.body.state).toBe('SHIPPED');
+    expect(res.body.trackingNumber).toBe('TRK-12345');
+    expect(res.body.shippedAt).toBeDefined();
+  });
+
+  it('POST /trades/:id/mark-delivered moves to DELIVERED', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/mark-delivered`)
+      .set('x-test-user-id', authenticatorId)
+      .set('x-test-roles', 'ADMIN')
+      .expect(201);
+
+    expect(res.body.state).toBe('DELIVERED');
+    expect(res.body.deliveredAt).toBeDefined();
+    expect(res.body.disputeDeadline).toBeDefined();
+  });
+
+  it('POST /trades/:id/release moves to RELEASED', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/release`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .expect(201);
+
+    expect(res.body.state).toBe('RELEASED');
+    expect(res.body.releasedAt).toBeDefined();
+  });
+
+  it('GET /trades/:id returns seller projection with net payout and commission', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .get(`/trades/${tradeId}`)
+      .set('x-test-user-id', sellerId)
+      .set('x-test-roles', 'SELLER')
+      .expect(200);
+
+    expect(res.body.projection).toBe('SELLER');
+    expect(res.body.netPayout).toBe(9300);
+    expect(res.body.commission).toBe(700);
+    expect(res.body.buyerFundedAmount).toBeUndefined();
+  });
+
+  it('GET /trades/:id returns buyer projection with funded amount and dispute deadline', async () => {
+    const tradeId = (global as any).__tradeId;
+    const res = await request(app.getHttpServer())
+      .get(`/trades/${tradeId}`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .expect(200);
+
+    expect(res.body.projection).toBe('BUYER');
+    expect(res.body.buyerFundedAmount).toBe(10000);
+    expect(res.body.disputeDeadline).toBeDefined();
+    expect(res.body.netPayout).toBeUndefined();
+    expect(res.body.commission).toBeUndefined();
+  });
+
+  it('POST /trades/:id/dispute moves to DISPUTED', async () => {
+    const trade = await prisma.trade.create({
+      data: {
+        watchId,
+        sellerId,
+        buyerId,
+        state: 'DELIVERED',
+        grossPrice: 10000,
+        commission: 700,
+        netPayout: 9300,
+        buyerFundedAmount: 10000,
+        disputeDeadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${trade.id}/dispute`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .send({ reason: 'Watch arrived damaged' })
+      .expect(201);
+
+    expect(res.body.state).toBe('DISPUTED');
+    expect(res.body.disputeReason).toBe('Watch arrived damaged');
+
+    await prisma.trade.delete({ where: { id: trade.id } });
+  });
+
+  it('rejects invalid state transitions with 409', async () => {
+    const trade = await prisma.trade.create({
+      data: {
+        watchId,
+        sellerId,
+        buyerId,
+        state: 'DRAFT',
+        grossPrice: 10000,
+        commission: 700,
+        netPayout: 9300,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/trades/${trade.id}/fund-escrow`)
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .set('idempotency-key', 'key-invalid')
+      .send({ amount: 10000 })
+      .expect(409);
+
+    await prisma.trade.delete({ where: { id: trade.id } });
+  });
+
+  it('prevents creating a trade on a watch with an active trade', async () => {
+    const trade = await prisma.trade.create({
+      data: {
+        watchId,
+        sellerId,
+        buyerId,
+        state: 'PENDING_AUTH',
+        grossPrice: 10000,
+        commission: 700,
+        netPayout: 9300,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .post('/trades')
+      .set('x-test-user-id', buyerId)
+      .set('x-test-roles', 'BUYER')
+      .send({ watchId })
+      .expect(409);
+
+    await prisma.trade.delete({ where: { id: trade.id } });
+  });
+});
