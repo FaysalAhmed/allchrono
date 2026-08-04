@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  roles     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sellerTrades    Trade[]        @relation("SellerTrades")
+  buyerTrades     Trade[]        @relation("BuyerTrades")
+  authReports     AuthenticationReport[]
+  watches         Watch[]
+
+  @@map("users")
+}
+
+model Watch {
+  id              String   @id @default(uuid())
+  referenceNumber String   @unique
+  brand           String
+  model           String
+  askingPrice     Decimal  @db.Decimal(12, 2)
+  condition       String
+  photos          Json
+  serialNumber    String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sellerId String
+  seller   User   @relation(fields: [sellerId], references: [id])
+
+  trades Trade[]
+
+  @@map("watches")
+}
+
+model Trade {
+  id                    String    @id @default(uuid())
+  state                 String    @db.VarChar(50)
+  grossPrice            Decimal   @db.Decimal(12, 2)
+  commission            Decimal   @db.Decimal(12, 2)
+  netPayout             Decimal   @db.Decimal(12, 2)
+  trackingNumber        String?
+  disputeDeadline       DateTime?
+  shippedAt             DateTime?
+  deliveredAt           DateTime?
+  releasedAt            DateTime?
+  idempotencyKey        String?   @unique
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  watchId     String
+  watch       Watch          @relation(fields: [watchId], references: [id])
+  sellerId    String
+  seller      User           @relation("SellerTrades", fields: [sellerId], references: [id])
+  buyerId     String
+  buyer       User           @relation("BuyerTrades", fields: [buyerId], references: [id])
+
+  authReport   AuthenticationReport?
+  ledgerEntries LedgerEntry[]
+
+  @@index([watchId, state])
+  @@map("trades")
+}
+
+model AuthenticationReport {
+  id          String   @id @default(uuid())
+  verdict     String   @db.VarChar(20)
+  notes       String?
+  photoHashes Json
+  createdAt   DateTime @default(now())
+
+  tradeId String @unique
+  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  authenticatorId String
+  authenticator   User   @relation(fields: [authenticatorId], references: [id])
+
+  @@map("authentication_reports")
+}
+
+model LedgerEntry {
+  id        String   @id @default(uuid())
+  type      String   @db.VarChar(50)
+  payload   Json
+  prevHash  String
+  thisHash  String
+  signer    String
+  createdAt DateTime @default(now())
+
+  tradeId String
+  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId])
+  @@map("ledger_entries")
+}
