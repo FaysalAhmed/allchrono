@@ -1,5 +1,21 @@
 export type WatchStatus = 'AVAILABLE' | 'IN_TRADE' | 'SOLD';
 
+export type TradeState =
+  | 'DRAFT'
+  | 'PENDING_AUTH'
+  | 'AUTH_PASSED'
+  | 'AUTH_FAILED'
+  | 'ESCROW_FUNDED'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'RELEASED'
+  | 'DISPUTED'
+  | 'REFUNDED_PRE_SHIP'
+  | 'REFUNDED_POST_DELIVERY'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'LOST_IN_TRANSIT';
+
 export interface Watch {
   id: string;
   referenceNumber: string;
@@ -58,6 +74,53 @@ export interface WatchListParams {
   status?: WatchStatus;
 }
 
+export interface CreateWatchDto {
+  referenceNumber: string;
+  brand: string;
+  model: string;
+  askingPrice: number;
+  condition: string;
+  photos: string[];
+  serialNumber: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  roles: string[];
+  kycStatus: string;
+}
+
+export interface AuthLoginResponse {
+  token: string;
+  user: AuthUser;
+}
+
+export interface SellerTradeProjection {
+  id: string;
+  state: TradeState;
+  grossPrice: number;
+  commission: number;
+  netPayout: number;
+  trackingNumber: string | null;
+  shipmentSlaDeadline: string | null;
+  authVerdict?: string | null;
+  authNotes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  watch: {
+    id: string;
+    brand: string;
+    model: string;
+    referenceNumber: string;
+    serialNumber: string;
+    photos: string[];
+    passportId?: string;
+  };
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -71,13 +134,44 @@ export class ApiError extends Error {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) {
+      localStorage.setItem('allchrono_token', token);
+    } else {
+      localStorage.removeItem('allchrono_token');
+    }
+  }
+}
+
+export function getAuthToken(): string | null {
+  if (authToken) return authToken;
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('allchrono_token');
+  }
+  return null;
+}
+
+async function request<T>(
+  path: string,
+  init?: RequestInit & { token?: string },
+): Promise<T> {
+  const token = init?.token ?? getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init?.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...init?.headers,
-    },
+    headers,
     cache: 'no-store',
   });
 
@@ -87,6 +181,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await response.json();
       if (typeof body.message === 'string') {
         message = body.message;
+      } else if (Array.isArray(body.message)) {
+        message = body.message.join(', ');
       }
     } catch {
       // ignore non-JSON error bodies
@@ -98,6 +194,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  login(email: string, password: string): Promise<AuthLoginResponse> {
+    return request<AuthLoginResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
   listWatches(params: WatchListParams = {}): Promise<WatchListResponse> {
     const query = new URLSearchParams();
     if (params.page) query.set('page', String(params.page));
@@ -105,11 +208,56 @@ export const api = {
     if (params.status) query.set('status', params.status);
 
     const queryString = query.toString();
-    return request<WatchListResponse>(`/watches${queryString ? `?${queryString}` : ''}`);
+    return request<WatchListResponse>(
+      `/watches${queryString ? `?${queryString}` : ''}`,
+    );
   },
 
   getWatch(id: string): Promise<Watch> {
     return request<Watch>(`/watches/${encodeURIComponent(id)}`);
+  },
+
+  createWatch(dto: CreateWatchDto, token?: string): Promise<Watch> {
+    return request<Watch>('/watches', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+      token,
+    });
+  },
+
+  listTrades(token?: string): Promise<SellerTradeProjection[]> {
+    return request<SellerTradeProjection[]>('/trades', { token });
+  },
+
+  getTrade(id: string, token?: string): Promise<SellerTradeProjection> {
+    return request<SellerTradeProjection>(`/trades/${encodeURIComponent(id)}`, {
+      token,
+    });
+  },
+
+  submitForAuth(tradeId: string, token?: string): Promise<SellerTradeProjection> {
+    return request<SellerTradeProjection>(
+      `/trades/${encodeURIComponent(tradeId)}/submit-for-auth`,
+      {
+        method: 'POST',
+        token,
+      },
+    );
+  },
+
+  markShipped(
+    tradeId: string,
+    trackingNumber: string,
+    token?: string,
+  ): Promise<SellerTradeProjection> {
+    return request<SellerTradeProjection>(
+      `/trades/${encodeURIComponent(tradeId)}/mark-shipped`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ trackingNumber }),
+        token,
+      },
+    );
   },
 
   getPassportBySerial(serial: string): Promise<PassportResponse> {
