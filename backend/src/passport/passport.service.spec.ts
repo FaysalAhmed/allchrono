@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { GENESIS_PREV_HASH, PassportSigner } from './passport-signer.service';
@@ -179,6 +183,27 @@ describe('PassportService', () => {
       expect(prisma.ledgerEntry.create).not.toHaveBeenCalled();
     });
 
+    it('rejects a replayed eventId with a different body as a conflict', async () => {
+      const existing = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      prisma.ledgerEntry.findUnique.mockResolvedValue(existing);
+
+      await expect(
+        service.appendEntry(
+          'passport-1',
+          'AUTHENTICATED',
+          { verdict: 'FAIL' },
+          'event-1',
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.ledgerEntry.create).not.toHaveBeenCalled();
+    });
+
     it('recovers a raced duplicate eventId by returning the committed row', async () => {
       const existing = buildEntry({
         id: 'entry-1',
@@ -236,6 +261,63 @@ describe('PassportService', () => {
       expect(result.serial).toBe('SN-001');
       expect(result.verified).toBe(true);
       expect(result.entries.map((e) => e.id)).toEqual(['entry-1', 'entry-2']);
+    });
+
+    it('verifies a chain whose entries arrive out of order (same-millisecond appends)', async () => {
+      const t = new Date('2026-01-01T00:00:00Z');
+      const entry1 = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: t,
+      });
+      const entry2 = buildEntry({
+        id: 'entry-2',
+        type: 'TRANSFERRED',
+        payload: { to: 'buyer-1' },
+        prevHash: entry1.thisHash,
+        createdAt: t,
+      });
+
+      prisma.passport.findUnique.mockResolvedValue({
+        id: 'passport-1',
+        serialNumber: 'SN-001',
+        entries: [entry2, entry1],
+      });
+
+      const result = await service.getBySerial('SN-001');
+
+      expect(result.verified).toBe(true);
+      expect(result.entries.map((e) => e.id)).toEqual(['entry-1', 'entry-2']);
+    });
+
+    it('returns verified=false when two entries share a prevHash (fork)', async () => {
+      const t = new Date('2026-01-01T00:00:00Z');
+      const entry1 = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: t,
+      });
+      const fork = buildEntry({
+        id: 'entry-2',
+        type: 'SERVICED',
+        payload: { note: 'polish' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: t,
+      });
+
+      prisma.passport.findUnique.mockResolvedValue({
+        id: 'passport-1',
+        serialNumber: 'SN-001',
+        entries: [entry1, fork],
+      });
+
+      const result = await service.getBySerial('SN-001');
+
+      expect(result.verified).toBe(false);
     });
 
     it('returns verified=false for a tampered thisHash without throwing', async () => {

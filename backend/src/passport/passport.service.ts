@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -58,7 +59,7 @@ export class PassportService {
           where: { eventId },
         });
         if (existing) {
-          return existing;
+          return this.replayOrConflict(existing, type, payload);
         }
       }
 
@@ -100,12 +101,29 @@ export class PassportService {
             where: { eventId },
           });
           if (raced) {
-            return raced;
+            return this.replayOrConflict(raced, type, payload);
           }
         }
         throw error;
       }
     });
+  }
+
+  private replayOrConflict(
+    existing: LedgerEntry,
+    type: PassportEntryType,
+    payload: Record<string, unknown>,
+  ) {
+    const sameBody =
+      existing.type === type &&
+      this.signer.canonicalize(existing.payload) ===
+        this.signer.canonicalize(payload);
+    if (!sameBody) {
+      throw new ConflictException(
+        'Idempotency key already used for a different ledger entry',
+      );
+    }
+    return existing;
   }
 
   async getBySerial(serial: string) {
@@ -128,37 +146,49 @@ export class PassportService {
   }
 
   verifyChain(entries: LedgerEntry[]) {
-    let expectedPrevHash = GENESIS_PREV_HASH;
+    const byPrevHash = new Map<string, LedgerEntry>();
+    for (const entry of entries) {
+      if (byPrevHash.has(entry.prevHash)) {
+        return { verified: false, entries: this.formatEntries(entries) };
+      }
+      byPrevHash.set(entry.prevHash, entry);
+    }
+
     let verified = true;
+    const chainOrder: LedgerEntry[] = [];
+    let current = byPrevHash.get(GENESIS_PREV_HASH);
 
-    const formatted = entries.map((entry) => {
+    while (current) {
+      chainOrder.push(current);
       const recomputedHash = this.signer.hashEntry({
-        type: entry.type,
-        payload: entry.payload as Record<string, unknown>,
-        signer: entry.signer,
-        createdAt: entry.createdAt,
+        type: current.type,
+        payload: current.payload as Record<string, unknown>,
+        signer: current.signer,
+        createdAt: current.createdAt,
       });
-
-      if (
-        entry.prevHash !== expectedPrevHash ||
-        entry.thisHash !== recomputedHash
-      ) {
+      if (current.thisHash !== recomputedHash) {
         verified = false;
       }
+      current = byPrevHash.get(current.thisHash);
+    }
 
-      expectedPrevHash = entry.thisHash;
+    if (chainOrder.length !== entries.length) {
+      verified = false;
+    }
 
-      return {
-        id: entry.id,
-        type: entry.type,
-        payload: entry.payload,
-        prevHash: entry.prevHash,
-        thisHash: entry.thisHash,
-        signer: entry.signer,
-        createdAt: entry.createdAt,
-      };
-    });
+    const display = verified ? chainOrder : entries;
+    return { verified, entries: this.formatEntries(display) };
+  }
 
-    return { verified, entries: formatted };
+  private formatEntries(entries: LedgerEntry[]) {
+    return entries.map((entry) => ({
+      id: entry.id,
+      type: entry.type,
+      payload: entry.payload,
+      prevHash: entry.prevHash,
+      thisHash: entry.thisHash,
+      signer: entry.signer,
+      createdAt: entry.createdAt,
+    }));
   }
 }
