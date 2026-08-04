@@ -2,13 +2,10 @@ import { Test } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-
 describe('AuthController', () => {
   let controller: AuthController;
   const service = {
-    register: jest.fn(),
     login: jest.fn(),
     findById: jest.fn(),
   };
@@ -24,15 +21,6 @@ describe('AuthController', () => {
       .compile();
 
     controller = moduleRef.get(AuthController);
-  });
-
-  it('delegates registration to the service', async () => {
-    const dto = { email: 'a@b.dev', password: 'password123' } as RegisterDto;
-    service.register.mockResolvedValue({ id: 'user-1' });
-
-    await controller.register(dto);
-
-    expect(service.register).toHaveBeenCalledWith(dto);
   });
 
   it('delegates login to the service', async () => {
