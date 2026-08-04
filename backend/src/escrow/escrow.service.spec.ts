@@ -14,8 +14,14 @@ import { canonicalHash } from './idempotency.util';
 describe('EscrowService', () => {
   let service: EscrowService;
   let prisma: {
-    trade: { findUnique: jest.Mock; update: jest.Mock };
+    trade: {
+      findUnique: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
+    };
     idempotencyKey: { findUnique: jest.Mock; create: jest.Mock };
+    sellerPayout: { create: jest.Mock };
     $transaction: jest.Mock;
   };
 
@@ -61,8 +67,14 @@ describe('EscrowService', () => {
 
   beforeEach(async () => {
     prisma = {
-      trade: { findUnique: jest.fn(), update: jest.fn() },
+      trade: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+        findUniqueOrThrow: jest.fn(),
+      },
       idempotencyKey: { findUnique: jest.fn(), create: jest.fn() },
+      sellerPayout: { create: jest.fn() },
       $transaction: jest.fn((fn) => fn(prisma)),
     };
 
@@ -94,6 +106,19 @@ describe('EscrowService', () => {
       await expect(
         service.fundEscrow('trade-1', { amount: 10000 }, 'key-1', buyerUser),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects funding an amount that does not match the gross price', async () => {
+      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.AUTH_PASSED }),
+      );
+
+      await expect(
+        service.fundEscrow('trade-1', { amount: 9000 }, 'key-1', buyerUser),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.trade.update).not.toHaveBeenCalled();
+      expect(prisma.idempotencyKey.create).not.toHaveBeenCalled();
     });
 
     it('transitions AUTH_PASSED to ESCROW_FUNDED and records the key with the body hash', async () => {
@@ -225,14 +250,16 @@ describe('EscrowService', () => {
   });
 
   describe('release', () => {
-    it('transitions DELIVERED to RELEASED and credits the seller', async () => {
+    it('transitions DELIVERED to RELEASED and credits the seller with a payout', async () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({
           state: TradeState.DELIVERED,
           buyerFundedAmount: 10000,
         }),
       );
-      prisma.trade.update.mockResolvedValue(
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.sellerPayout.create.mockResolvedValue({ id: 'payout-1' });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(
         makeTrade({
           state: TradeState.RELEASED,
           buyerFundedAmount: 10000,
@@ -245,16 +272,44 @@ describe('EscrowService', () => {
         unknown
       >;
 
-      expect(prisma.trade.update).toHaveBeenCalledWith(
+      expect(prisma.trade.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'trade-1',
+            state: { in: [TradeState.DELIVERED, TradeState.DISPUTED] },
+          }),
           data: expect.objectContaining({
             state: TradeState.RELEASED,
             releasedAt: expect.any(Date),
           }),
         }),
       );
+      expect(prisma.sellerPayout.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tradeId: 'trade-1',
+            sellerId: 'seller-1',
+            amount: 9300,
+          }),
+        }),
+      );
       expect(result.state).toBe(TradeState.RELEASED);
       expect(result.projection).toBe('BUYER');
+    });
+
+    it('conflicts when the trade state changes concurrently and records no payout', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({
+          state: TradeState.DELIVERED,
+          buyerFundedAmount: 10000,
+        }),
+      );
+      prisma.trade.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.release('trade-1', buyerUser)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(prisma.sellerPayout.create).not.toHaveBeenCalled();
     });
 
     it('refuses to release funds when escrow was never funded', async () => {
@@ -287,7 +342,9 @@ describe('EscrowService', () => {
           buyerFundedAmount: 10000,
         }),
       );
-      prisma.trade.update.mockResolvedValue(
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.sellerPayout.create.mockResolvedValue({ id: 'payout-1' });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(
         makeTrade({ state: TradeState.RELEASED, buyerFundedAmount: 10000 }),
       );
 
@@ -318,7 +375,8 @@ describe('EscrowService', () => {
           buyerFundedAmount: 10000,
         }),
       );
-      prisma.trade.update.mockResolvedValue(
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(
         makeTrade({ state: TradeState.REFUNDED_PRE_SHIP }),
       );
 
@@ -327,8 +385,30 @@ describe('EscrowService', () => {
         buyerUser,
       )) as Record<string, unknown>;
 
+      expect(prisma.trade.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'trade-1',
+            state: TradeState.ESCROW_FUNDED,
+          }),
+        }),
+      );
       expect(result.state).toBe(TradeState.REFUNDED_PRE_SHIP);
       expect(result.projection).toBe('BUYER');
+    });
+
+    it('conflicts when the trade is no longer in ESCROW_FUNDED', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({
+          state: TradeState.ESCROW_FUNDED,
+          buyerFundedAmount: 10000,
+        }),
+      );
+      prisma.trade.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.refundPreShip('trade-1', buyerUser)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('rejects a pre-ship refund once the trade has shipped', async () => {
@@ -360,7 +440,8 @@ describe('EscrowService', () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({ state: TradeState.DISPUTED, buyerFundedAmount: 10000 }),
       );
-      prisma.trade.update.mockResolvedValue(
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(
         makeTrade({ state: TradeState.REFUNDED_POST_DELIVERY }),
       );
 
@@ -369,6 +450,14 @@ describe('EscrowService', () => {
         adminUser,
       )) as Record<string, unknown>;
 
+      expect(prisma.trade.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'trade-1',
+            state: TradeState.DISPUTED,
+          }),
+        }),
+      );
       expect(result.state).toBe(TradeState.REFUNDED_POST_DELIVERY);
     });
 

@@ -23,7 +23,7 @@ import {
   TRADE_INCLUDE,
   TradeWithRelations,
 } from './domain/trade-projection';
-import { AuthenticatedUser } from './types/auth-user';
+import { AuthenticatedUser } from '../identity/types/auth-user';
 
 const DISPUTE_WINDOW_DAYS = 14;
 

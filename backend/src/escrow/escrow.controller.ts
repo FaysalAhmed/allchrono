@@ -11,9 +11,9 @@ import {
 import { Response } from 'express';
 import { EscrowService } from './escrow.service';
 import { FundEscrowDto } from './dto/fund-escrow.dto';
-import { Roles } from '../trading/decorators/roles.decorator';
-import { RolesGuard } from '../trading/guards/roles.guard';
-import { AuthenticatedRequest } from '../trading/types/auth-user';
+import { Roles } from '../identity/decorators/roles.decorator';
+import { RolesGuard } from '../identity/guards/roles.guard';
+import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
 @UseGuards(RolesGuard)

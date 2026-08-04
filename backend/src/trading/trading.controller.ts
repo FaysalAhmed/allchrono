@@ -12,9 +12,9 @@ import { CreateTradeDto } from './dto/create-trade.dto';
 import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { DisputeDto } from './dto/dispute.dto';
-import { Roles } from './decorators/roles.decorator';
-import { RolesGuard } from './guards/roles.guard';
-import { AuthenticatedRequest } from './types/auth-user';
+import { Roles } from '../identity/decorators/roles.decorator';
+import { RolesGuard } from '../identity/guards/roles.guard';
+import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
 @UseGuards(RolesGuard)

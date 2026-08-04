@@ -19,6 +19,7 @@ model User {
 
   sellerTrades    Trade[]        @relation("SellerTrades")
   buyerTrades     Trade[]        @relation("BuyerTrades")
+  sellerPayouts   SellerPayout[] @relation("SellerPayouts")
   authReports     AuthenticationReport[]
   watches         Watch[]
 
@@ -86,6 +87,7 @@ model Trade {
 
   authReport       AuthenticationReport?
   idempotencyKeys  IdempotencyKey[]
+  sellerPayout     SellerPayout?
 
   @@index([watchId, state])
   @@map("trades")
@@ -101,6 +103,19 @@ model IdempotencyKey {
   createdAt       DateTime @default(now())
 
   @@map("idempotency_keys")
+}
+
+model SellerPayout {
+  id         String   @id @default(uuid())
+  amount     Decimal  @db.Decimal(12, 2)
+  releasedAt DateTime @default(now())
+
+  tradeId  String @unique
+  trade    Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  sellerId String
+  seller   User   @relation("SellerPayouts", fields: [sellerId], references: [id])
+
+  @@map("seller_payouts")
 }
 
 model AuthenticationReport {

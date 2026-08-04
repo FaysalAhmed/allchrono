@@ -5,7 +5,10 @@ import { CreateTradeDto } from './dto/create-trade.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { DisputeDto } from './dto/dispute.dto';
-import { AuthenticatedRequest, AuthenticatedUser } from './types/auth-user';
+import {
+  AuthenticatedRequest,
+  AuthenticatedUser,
+} from '../identity/types/auth-user';
 
 describe('TradingController', () => {
   let controller: TradingController;

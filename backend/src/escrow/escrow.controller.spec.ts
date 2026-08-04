@@ -6,7 +6,7 @@ import { FundEscrowDto } from './dto/fund-escrow.dto';
 import {
   AuthenticatedRequest,
   AuthenticatedUser,
-} from '../trading/types/auth-user';
+} from '../identity/types/auth-user';
 
 describe('EscrowController', () => {
   let controller: EscrowController;

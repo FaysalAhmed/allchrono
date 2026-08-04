@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateWatchDto } from './dto/create-watch.dto';
 import { ListWatchesQueryDto } from './dto/list-watches-query.dto';
 import { WatchStatus } from './enums/watch-status.enum';
-import { AuthenticatedUser } from './types/auth-user';
+import { AuthenticatedUser } from '../identity/types/auth-user';
 
 const TERMINAL_TRADE_STATES = [
   'RELEASED',

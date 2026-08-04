@@ -15,7 +15,7 @@ import {
   TRADE_INCLUDE,
   TradeWithRelations,
 } from '../trading/domain/trade-projection';
-import { AuthenticatedUser } from '../trading/types/auth-user';
+import { AuthenticatedUser } from '../identity/types/auth-user';
 import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { canonicalHash, toJsonSafe } from './idempotency.util';
 
@@ -64,6 +64,12 @@ export class EscrowService {
       TradeState.ESCROW_FUNDED,
     );
 
+    if (!new Prisma.Decimal(dto.amount).equals(trade.grossPrice)) {
+      throw new BadRequestException(
+        'Escrow amount must match the trade gross price',
+      );
+    }
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const updated = await tx.trade.update({
@@ -105,21 +111,44 @@ export class EscrowService {
   async release(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertBuyerOrAdmin(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.RELEASED,
-    );
 
     if (trade.buyerFundedAmount == null) {
       throw new ConflictException(
         'Funds can only be released to the seller from an escrow-funded trade',
       );
     }
+    TradeStateMachine.assertTransition(
+      trade.state as TradeState,
+      TradeState.RELEASED,
+    );
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: { state: TradeState.RELEASED, releasedAt: new Date() },
-      include: TRADE_INCLUDE,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.trade.updateMany({
+        where: {
+          id: tradeId,
+          state: { in: [TradeState.DELIVERED, TradeState.DISPUTED] },
+        },
+        data: { state: TradeState.RELEASED, releasedAt: new Date() },
+      });
+
+      if (result.count === 0) {
+        throw new ConflictException(
+          'Trade state changed while processing the release',
+        );
+      }
+
+      await tx.sellerPayout.create({
+        data: {
+          tradeId,
+          sellerId: trade.sellerId,
+          amount: trade.netPayout,
+        },
+      });
+
+      return tx.trade.findUniqueOrThrow({
+        where: { id: tradeId },
+        include: TRADE_INCLUDE,
+      });
     });
 
     return formatTradeProjection(updated, this.userId(user));
@@ -132,7 +161,12 @@ export class EscrowService {
       trade.state as TradeState,
       TradeState.REFUNDED_PRE_SHIP,
     );
-    return this.transitionAndFormat(trade, TradeState.REFUNDED_PRE_SHIP, user);
+    return this.transitionWithStateGuard(
+      tradeId,
+      TradeState.ESCROW_FUNDED,
+      TradeState.REFUNDED_PRE_SHIP,
+      user,
+    );
   }
 
   async refundPostDelivery(tradeId: string, user: AuthenticatedUser) {
@@ -142,8 +176,9 @@ export class EscrowService {
       trade.state as TradeState,
       TradeState.REFUNDED_POST_DELIVERY,
     );
-    return this.transitionAndFormat(
-      trade,
+    return this.transitionWithStateGuard(
+      tradeId,
+      TradeState.DISPUTED,
       TradeState.REFUNDED_POST_DELIVERY,
       user,
     );
@@ -174,16 +209,30 @@ export class EscrowService {
     return trade;
   }
 
-  private async transitionAndFormat(
-    trade: TradeWithRelations,
+  private async transitionWithStateGuard(
+    tradeId: string,
+    from: TradeState,
     to: TradeState,
     user: AuthenticatedUser,
   ) {
-    const updated = await this.prisma.trade.update({
-      where: { id: trade.id },
-      data: { state: to },
-      include: TRADE_INCLUDE,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.trade.updateMany({
+        where: { id: tradeId, state: from },
+        data: { state: to },
+      });
+
+      if (result.count === 0) {
+        throw new ConflictException(
+          'Trade state changed while processing the refund',
+        );
+      }
+
+      return tx.trade.findUniqueOrThrow({
+        where: { id: tradeId },
+        include: TRADE_INCLUDE,
+      });
     });
+
     return formatTradeProjection(updated, this.userId(user));
   }
 
