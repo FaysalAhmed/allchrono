@@ -40,9 +40,24 @@ model Watch {
   sellerId String
   seller   User   @relation(fields: [sellerId], references: [id])
 
+  passportId String   @unique
+  passport   Passport @relation(fields: [passportId], references: [id])
+
   trades Trade[]
 
   @@map("watches")
+}
+
+model Passport {
+  id           String   @id @default(uuid())
+  serialNumber String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  watch   Watch?
+  entries LedgerEntry[]
+
+  @@map("passports")
 }
 
 model Trade {
@@ -67,8 +82,7 @@ model Trade {
   buyerId     String
   buyer       User           @relation("BuyerTrades", fields: [buyerId], references: [id])
 
-  authReport   AuthenticationReport?
-  ledgerEntries LedgerEntry[]
+  authReport AuthenticationReport?
 
   @@index([watchId, state])
   @@map("trades")
@@ -98,9 +112,9 @@ model LedgerEntry {
   signer    String
   createdAt DateTime @default(now())
 
-  tradeId String
-  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  passportId String
+  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Cascade)
 
-  @@index([tradeId])
+  @@index([passportId])
   @@map("ledger_entries")
 }
