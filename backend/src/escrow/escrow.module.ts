@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
+import { PrismaModule } from '../prisma/prisma.module';
+import { RolesGuard } from '../trading/guards/roles.guard';
+import { EscrowController } from './escrow.controller';
+import { EscrowService } from './escrow.service';
 
 @Module({
-  controllers: [],
-  providers: [],
+  imports: [PrismaModule],
+  controllers: [EscrowController],
+  providers: [EscrowService, RolesGuard],
 })
 export class EscrowModule {}

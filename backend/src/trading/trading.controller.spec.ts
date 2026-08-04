@@ -2,7 +2,6 @@ import { Test } from '@nestjs/testing';
 import { TradingController } from './trading.controller';
 import { TradingService } from './trading.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { DisputeDto } from './dto/dispute.dto';
@@ -16,10 +15,8 @@ describe('TradingController', () => {
     getById: jest.fn(),
     submitForAuth: jest.fn(),
     recordAuthVerdict: jest.fn(),
-    fundEscrow: jest.fn(),
     markShipped: jest.fn(),
     markDelivered: jest.fn(),
-    release: jest.fn(),
     dispute: jest.fn(),
   };
 
@@ -87,22 +84,6 @@ describe('TradingController', () => {
     );
   });
 
-  it('delegates escrow funding with the idempotency key header', async () => {
-    const dto = { amount: 10000 } as FundEscrowDto;
-    const user = { sub: 'buyer-1', roles: ['BUYER'] } as AuthenticatedUser;
-
-    await controller.fundEscrow('trade-1', 'key-1', dto, {
-      user,
-    } as AuthenticatedRequest);
-
-    expect(service.fundEscrow).toHaveBeenCalledWith(
-      'trade-1',
-      dto,
-      'key-1',
-      user,
-    );
-  });
-
   it('delegates mark-shipped to the service', async () => {
     const dto = { trackingNumber: 'TRK-1' } as MarkShippedDto;
     const user = { sub: 'seller-1', roles: ['SELLER'] } as AuthenticatedUser;
@@ -118,14 +99,6 @@ describe('TradingController', () => {
     await controller.markDelivered('trade-1');
 
     expect(service.markDelivered).toHaveBeenCalledWith('trade-1');
-  });
-
-  it('delegates release to the service', async () => {
-    const user = { sub: 'buyer-1', roles: ['BUYER'] } as AuthenticatedUser;
-
-    await controller.release('trade-1', { user } as AuthenticatedRequest);
-
-    expect(service.release).toHaveBeenCalledWith('trade-1', user);
   });
 
   it('delegates dispute to the service', async () => {

@@ -74,7 +74,6 @@ model Trade {
   shippedAt             DateTime?
   deliveredAt           DateTime?
   releasedAt            DateTime?
-  idempotencyKey        String?   @unique
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -85,10 +84,23 @@ model Trade {
   buyerId     String
   buyer       User           @relation("BuyerTrades", fields: [buyerId], references: [id])
 
-  authReport AuthenticationReport?
+  authReport       AuthenticationReport?
+  idempotencyKeys  IdempotencyKey[]
 
   @@index([watchId, state])
   @@map("trades")
+}
+
+model IdempotencyKey {
+  id              String   @id @default(uuid())
+  key             String   @unique
+  tradeId         String
+  trade           Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  requestBodyHash String
+  responseBody    Json
+  createdAt       DateTime @default(now())
+
+  @@map("idempotency_keys")
 }
 
 model AuthenticationReport {
