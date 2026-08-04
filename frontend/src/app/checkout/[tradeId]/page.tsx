@@ -1,32 +1,79 @@
-import type { Metadata } from 'next';
+'use client';
 
-export const metadata: Metadata = {
-  title: 'Checkout',
-};
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { api, ApiError } from '@/lib/api';
+import type { Trade } from '@/lib/api';
+import FundEscrowForm from '@/components/FundEscrowForm';
+import PostPurchaseView from '@/components/PostPurchaseView';
 
 export default function CheckoutPage({
   params,
 }: {
   params: { tradeId: string };
 }) {
-  return (
-    <div className="max-w-2xl rounded-lg border border-slate-200 bg-white p-6">
-      <h2 className="font-medium text-slate-900">Checkout</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        The authenticated checkout flow with client-side idempotency and the
-        post-purchase dispute / release view lands in the buying workstream.
+  const router = useRouter();
+  const { tradeId } = params;
+
+  const [trade, setTrade] = useState<Trade | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadTrade = useCallback(async () => {
+    try {
+      const result = await api.getTrade(tradeId);
+      setTrade(result);
+      setError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.push(`/login?next=${encodeURIComponent(`/checkout/${tradeId}`)}`);
+        return;
+      }
+      setError(
+        err instanceof ApiError ? err.message : 'Failed to load this trade.',
+      );
+    }
+  }, [tradeId, router]);
+
+  useEffect(() => {
+    loadTrade();
+  }, [loadTrade]);
+
+  if (error) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-red-600">
+        {error}
+      </div>
+    );
+  }
+
+  if (!trade) {
+    return (
+      <p className="py-8 text-sm text-slate-500" aria-busy="true">
+        Loading trade…
       </p>
-      <dl className="mt-4 grid gap-2 text-sm">
-        <div className="rounded border border-dashed border-slate-200 p-3 text-slate-500">
-          Trade reference: {params.tradeId}
-        </div>
-        <div className="rounded border border-dashed border-slate-200 p-3 text-slate-500">
-          Escrow funding uses an Idempotency-Key to prevent double-funding
-        </div>
-        <div className="rounded border border-dashed border-slate-200 p-3 text-slate-500">
-          Dispute window countdown after delivery
-        </div>
-      </dl>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">
+          Checkout · {trade.watch.brand} {trade.watch.model}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Reference {trade.watch.referenceNumber} · {trade.state}
+        </p>
+      </div>
+
+      {trade.state === 'AUTH_PASSED' ? (
+        <FundEscrowForm
+          tradeId={trade.id}
+          suggestedAmount={trade.grossPrice}
+          onFunded={setTrade}
+        />
+      ) : (
+        <PostPurchaseView trade={trade} onUpdated={setTrade} />
+      )}
     </div>
   );
 }
