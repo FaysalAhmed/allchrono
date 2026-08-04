@@ -105,6 +105,7 @@ model AuthenticationReport {
 
 model LedgerEntry {
   id        String   @id @default(uuid())
+  eventId   String   @unique @default(uuid())
   type      String   @db.VarChar(50)
   payload   Json
   prevHash  String
@@ -113,8 +114,9 @@ model LedgerEntry {
   createdAt DateTime @default(now())
 
   passportId String
-  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Restrict)
 
   @@index([passportId])
+  @@unique([passportId, prevHash])
   @@map("ledger_entries")
 }

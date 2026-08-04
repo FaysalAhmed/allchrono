@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { GENESIS_PREV_HASH, PassportSigner } from './passport-signer.service';
@@ -8,8 +8,14 @@ describe('PassportService', () => {
   let service: PassportService;
   let signer: PassportSigner;
   let prisma: {
+    $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
     passport: { findUnique: jest.Mock };
-    ledgerEntry: { findFirst: jest.Mock; create: jest.Mock };
+    ledgerEntry: {
+      findUnique: jest.Mock;
+      findFirst: jest.Mock;
+      create: jest.Mock;
+    };
   };
 
   const SIGNER_ID = 'signer-id';
@@ -36,6 +42,7 @@ describe('PassportService', () => {
     return {
       id,
       passportId: 'passport-1',
+      eventId: `event-${id}`,
       type,
       payload,
       signer: SIGNER_ID,
@@ -47,8 +54,14 @@ describe('PassportService', () => {
 
   beforeEach(async () => {
     prisma = {
+      $transaction: jest.fn((callback) => callback(prisma)),
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'passport-1' }]),
       passport: { findUnique: jest.fn() },
-      ledgerEntry: { findFirst: jest.fn(), create: jest.fn() },
+      ledgerEntry: {
+        findUnique: jest.fn(),
+        findFirst: jest.fn(),
+        create: jest.fn(),
+      },
     };
 
     signer = new PassportSigner(SIGNER_ID);
@@ -69,9 +82,14 @@ describe('PassportService', () => {
       prisma.ledgerEntry.findFirst.mockResolvedValue(null);
       prisma.ledgerEntry.create.mockResolvedValue({ id: 'entry-1' });
 
-      await service.appendEntry('passport-1', 'AUTHENTICATED', {
-        verdict: 'PASS',
-      });
+      await service.appendEntry(
+        'passport-1',
+        'AUTHENTICATED',
+        {
+          verdict: 'PASS',
+        },
+        'event-1',
+      );
 
       const data = prisma.ledgerEntry.create.mock.calls[0][0].data;
       const expectedHash = signer.hashEntry({
@@ -83,6 +101,7 @@ describe('PassportService', () => {
 
       expect(data.prevHash).toBe(GENESIS_PREV_HASH);
       expect(data.signer).toBe(SIGNER_ID);
+      expect(data.eventId).toBe('event-1');
       expect(data.thisHash).toBe(expectedHash);
       expect(data.thisHash).toMatch(/^[0-9a-f]{64}$/);
     });
@@ -102,10 +121,88 @@ describe('PassportService', () => {
       });
       prisma.ledgerEntry.create.mockResolvedValue({ id: 'entry-2' });
 
-      await service.appendEntry('passport-1', 'SERVICED', { note: 'polish' });
+      await service.appendEntry(
+        'passport-1',
+        'SERVICED',
+        { note: 'polish' },
+        'event-2',
+      );
 
       const data = prisma.ledgerEntry.create.mock.calls[0][0].data;
       expect(data.prevHash).toBe(previous.thisHash);
+    });
+
+    it('serializes appends by locking the passport row', async () => {
+      prisma.ledgerEntry.findFirst.mockResolvedValue(null);
+      prisma.ledgerEntry.create.mockResolvedValue({ id: 'entry-1' });
+
+      await service.appendEntry('passport-1', 'AUTHENTICATED', {}, 'event-1');
+
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+    });
+
+    it('rejects unsupported entry types', async () => {
+      await expect(
+        // @ts-expect-error deliberately passing an invalid type
+        service.appendEntry('passport-1', 'NOT_A_TYPE', {}, 'event-1'),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('throws 404 when the passport does not exist', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      await expect(
+        service.appendEntry('missing', 'AUTHENTICATED', {}, 'event-1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('is idempotent: a repeated eventId returns the existing entry', async () => {
+      const existing = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      prisma.ledgerEntry.findUnique.mockResolvedValue(existing);
+
+      const result = await service.appendEntry(
+        'passport-1',
+        'AUTHENTICATED',
+        { verdict: 'PASS' },
+        'event-1',
+      );
+
+      expect(result).toBe(existing);
+      expect(prisma.ledgerEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('recovers a raced duplicate eventId by returning the committed row', async () => {
+      const existing = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      const uniqueViolation = Object.assign(new Error('unique'), {
+        code: 'P2002',
+      });
+      prisma.ledgerEntry.create.mockRejectedValue(uniqueViolation);
+      prisma.ledgerEntry.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(existing);
+
+      const result = await service.appendEntry(
+        'passport-1',
+        'AUTHENTICATED',
+        { verdict: 'PASS' },
+        'event-1',
+      );
+
+      expect(result).toBe(existing);
     });
   });
 
