@@ -16,12 +16,16 @@ describe('EscrowService', () => {
   let prisma: {
     trade: {
       findUnique: jest.Mock;
-      update: jest.Mock;
       updateMany: jest.Mock;
       findUniqueOrThrow: jest.Mock;
     };
-    idempotencyKey: { findUnique: jest.Mock; create: jest.Mock };
+    idempotencyKey: {
+      findUnique: jest.Mock;
+      create: jest.Mock;
+      deleteMany: jest.Mock;
+    };
     sellerPayout: { create: jest.Mock };
+    buyerRefund: { create: jest.Mock };
     $transaction: jest.Mock;
   };
 
@@ -69,12 +73,16 @@ describe('EscrowService', () => {
     prisma = {
       trade: {
         findUnique: jest.fn(),
-        update: jest.fn(),
         updateMany: jest.fn(),
         findUniqueOrThrow: jest.fn(),
       },
-      idempotencyKey: { findUnique: jest.fn(), create: jest.fn() },
+      idempotencyKey: {
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       sellerPayout: { create: jest.fn() },
+      buyerRefund: { create: jest.fn() },
       $transaction: jest.fn((fn) => fn(prisma)),
     };
 
@@ -117,8 +125,33 @@ describe('EscrowService', () => {
       await expect(
         service.fundEscrow('trade-1', { amount: 9000 }, 'key-1', buyerUser),
       ).rejects.toThrow(BadRequestException);
-      expect(prisma.trade.update).not.toHaveBeenCalled();
+      expect(prisma.trade.updateMany).not.toHaveBeenCalled();
       expect(prisma.idempotencyKey.create).not.toHaveBeenCalled();
+    });
+
+    it('prunes expired idempotency keys before looking up the key', async () => {
+      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.AUTH_PASSED }),
+      );
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(fundedTrade());
+      prisma.idempotencyKey.create.mockResolvedValue({ id: 'record-1' });
+
+      await service.fundEscrow(
+        'trade-1',
+        { amount: 10000 },
+        'key-1',
+        buyerUser,
+      );
+
+      expect(prisma.idempotencyKey.deleteMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            createdAt: { lt: expect.any(Date) },
+          }),
+        }),
+      );
     });
 
     it('transitions AUTH_PASSED to ESCROW_FUNDED and records the key with the body hash', async () => {
@@ -126,7 +159,8 @@ describe('EscrowService', () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({ state: TradeState.AUTH_PASSED }),
       );
-      prisma.trade.update.mockResolvedValue(fundedTrade());
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(fundedTrade());
       prisma.idempotencyKey.create.mockResolvedValue({ id: 'record-1' });
 
       const result = await service.fundEscrow(
@@ -136,8 +170,12 @@ describe('EscrowService', () => {
         buyerUser,
       );
 
-      expect(prisma.trade.update).toHaveBeenCalledWith(
+      expect(prisma.trade.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'trade-1',
+            state: TradeState.AUTH_PASSED,
+          }),
           data: expect.objectContaining({
             state: TradeState.ESCROW_FUNDED,
             buyerFundedAmount: 10000,
@@ -182,7 +220,7 @@ describe('EscrowService', () => {
       expect(result.replayed).toBe(true);
       expect(result.data).toEqual(cached);
       expect(prisma.trade.findUnique).not.toHaveBeenCalled();
-      expect(prisma.trade.update).not.toHaveBeenCalled();
+      expect(prisma.trade.updateMany).not.toHaveBeenCalled();
       expect(prisma.idempotencyKey.create).not.toHaveBeenCalled();
     });
 
@@ -219,6 +257,29 @@ describe('EscrowService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
+    it('replays when a concurrent request funded the trade first', async () => {
+      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.AUTH_PASSED }),
+      );
+      prisma.trade.updateMany.mockResolvedValue({ count: 0 });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(fundedTrade());
+      prisma.idempotencyKey.create.mockResolvedValue({ id: 'record-1' });
+
+      const result = await service.fundEscrow(
+        'trade-1',
+        { amount: 10000 },
+        'key-1',
+        buyerUser,
+      );
+
+      expect(result.replayed).toBe(true);
+      expect((result.data as { state: string }).state).toBe(
+        TradeState.ESCROW_FUNDED,
+      );
+      expect(prisma.idempotencyKey.create).toHaveBeenCalled();
+    });
+
     it('recovers a cached result when a concurrent request wins the key', async () => {
       prisma.idempotencyKey.findUnique
         .mockResolvedValueOnce(null)
@@ -229,7 +290,8 @@ describe('EscrowService', () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({ state: TradeState.AUTH_PASSED }),
       );
-      prisma.trade.update.mockResolvedValue(fundedTrade());
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.trade.findUniqueOrThrow.mockResolvedValue(fundedTrade());
       prisma.idempotencyKey.create.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError('unique constraint', {
           code: 'P2002',
@@ -295,6 +357,24 @@ describe('EscrowService', () => {
       );
       expect(result.state).toBe(TradeState.RELEASED);
       expect(result.projection).toBe('BUYER');
+    });
+
+    it('replays the projection when the trade is already released', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({
+          state: TradeState.RELEASED,
+          buyerFundedAmount: 10000,
+        }),
+      );
+
+      const result = (await service.release('trade-1', buyerUser)) as Record<
+        string,
+        unknown
+      >;
+
+      expect(result.state).toBe(TradeState.RELEASED);
+      expect(prisma.trade.updateMany).not.toHaveBeenCalled();
+      expect(prisma.sellerPayout.create).not.toHaveBeenCalled();
     });
 
     it('conflicts when the trade state changes concurrently and records no payout', async () => {
@@ -368,7 +448,7 @@ describe('EscrowService', () => {
   });
 
   describe('refundPreShip', () => {
-    it('transitions ESCROW_FUNDED to REFUNDED_PRE_SHIP for the buyer', async () => {
+    it('transitions ESCROW_FUNDED to REFUNDED_PRE_SHIP and records a buyer refund', async () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({
           state: TradeState.ESCROW_FUNDED,
@@ -376,6 +456,7 @@ describe('EscrowService', () => {
         }),
       );
       prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.buyerRefund.create.mockResolvedValue({ id: 'refund-1' });
       prisma.trade.findUniqueOrThrow.mockResolvedValue(
         makeTrade({ state: TradeState.REFUNDED_PRE_SHIP }),
       );
@@ -393,8 +474,32 @@ describe('EscrowService', () => {
           }),
         }),
       );
+      expect(prisma.buyerRefund.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tradeId: 'trade-1',
+            buyerId: 'buyer-1',
+            amount: 10000,
+          }),
+        }),
+      );
       expect(result.state).toBe(TradeState.REFUNDED_PRE_SHIP);
       expect(result.projection).toBe('BUYER');
+    });
+
+    it('replays the projection when the trade is already refunded pre-ship', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.REFUNDED_PRE_SHIP }),
+      );
+
+      const result = (await service.refundPreShip(
+        'trade-1',
+        buyerUser,
+      )) as Record<string, unknown>;
+
+      expect(result.state).toBe(TradeState.REFUNDED_PRE_SHIP);
+      expect(prisma.trade.updateMany).not.toHaveBeenCalled();
+      expect(prisma.buyerRefund.create).not.toHaveBeenCalled();
     });
 
     it('conflicts when the trade is no longer in ESCROW_FUNDED', async () => {
@@ -409,6 +514,7 @@ describe('EscrowService', () => {
       await expect(service.refundPreShip('trade-1', buyerUser)).rejects.toThrow(
         ConflictException,
       );
+      expect(prisma.buyerRefund.create).not.toHaveBeenCalled();
     });
 
     it('rejects a pre-ship refund once the trade has shipped', async () => {
@@ -436,11 +542,12 @@ describe('EscrowService', () => {
   });
 
   describe('refundPostDelivery', () => {
-    it('transitions DISPUTED to REFUNDED_POST_DELIVERY for an admin', async () => {
+    it('transitions DISPUTED to REFUNDED_POST_DELIVERY and records a buyer refund', async () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({ state: TradeState.DISPUTED, buyerFundedAmount: 10000 }),
       );
       prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+      prisma.buyerRefund.create.mockResolvedValue({ id: 'refund-1' });
       prisma.trade.findUniqueOrThrow.mockResolvedValue(
         makeTrade({ state: TradeState.REFUNDED_POST_DELIVERY }),
       );
@@ -458,7 +565,31 @@ describe('EscrowService', () => {
           }),
         }),
       );
+      expect(prisma.buyerRefund.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tradeId: 'trade-1',
+            buyerId: 'buyer-1',
+            amount: 10000,
+          }),
+        }),
+      );
       expect(result.state).toBe(TradeState.REFUNDED_POST_DELIVERY);
+    });
+
+    it('replays the projection when the trade is already refunded post-delivery', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.REFUNDED_POST_DELIVERY }),
+      );
+
+      const result = (await service.refundPostDelivery(
+        'trade-1',
+        adminUser,
+      )) as Record<string, unknown>;
+
+      expect(result.state).toBe(TradeState.REFUNDED_POST_DELIVERY);
+      expect(prisma.trade.updateMany).not.toHaveBeenCalled();
+      expect(prisma.buyerRefund.create).not.toHaveBeenCalled();
     });
 
     it('forbids a non-admin from refunding post-delivery', async () => {

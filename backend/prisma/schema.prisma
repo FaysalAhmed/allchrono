@@ -20,6 +20,7 @@ model User {
   sellerTrades    Trade[]        @relation("SellerTrades")
   buyerTrades     Trade[]        @relation("BuyerTrades")
   sellerPayouts   SellerPayout[] @relation("SellerPayouts")
+  buyerRefunds    BuyerRefund[]  @relation("BuyerRefunds")
   authReports     AuthenticationReport[]
   watches         Watch[]
 
@@ -88,6 +89,7 @@ model Trade {
   authReport       AuthenticationReport?
   idempotencyKeys  IdempotencyKey[]
   sellerPayout     SellerPayout?
+  buyerRefund      BuyerRefund?
 
   @@index([watchId, state])
   @@map("trades")
@@ -102,6 +104,7 @@ model IdempotencyKey {
   responseBody    Json
   createdAt       DateTime @default(now())
 
+  @@index([createdAt])
   @@map("idempotency_keys")
 }
 
@@ -116,6 +119,19 @@ model SellerPayout {
   seller   User   @relation("SellerPayouts", fields: [sellerId], references: [id])
 
   @@map("seller_payouts")
+}
+
+model BuyerRefund {
+  id         String   @id @default(uuid())
+  amount     Decimal  @db.Decimal(12, 2)
+  refundedAt DateTime @default(now())
+
+  tradeId  String @unique
+  trade    Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  buyerId  String
+  buyer    User   @relation("BuyerRefunds", fields: [buyerId], references: [id])
+
+  @@map("buyer_refunds")
 }
 
 model AuthenticationReport {
