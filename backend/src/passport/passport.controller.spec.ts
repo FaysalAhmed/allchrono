@@ -16,12 +16,18 @@ describe('PassportController', () => {
     controller = moduleRef.get(PassportController);
   });
 
-  it('delegates serial lookup to the service', async () => {
+  it('delegates serial lookup to the service with default pagination', async () => {
     service.getBySerial.mockResolvedValue({ serial: 'SN-001', verified: true });
 
-    const result = await controller.getBySerial('SN-001');
+    const result = await controller.getBySerial('SN-001', {
+      offset: 0,
+      limit: 50,
+    });
 
-    expect(service.getBySerial).toHaveBeenCalledWith('SN-001');
+    expect(service.getBySerial).toHaveBeenCalledWith('SN-001', {
+      offset: 0,
+      limit: 50,
+    });
     expect(result.verified).toBe(true);
   });
 });

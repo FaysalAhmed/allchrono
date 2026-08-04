@@ -18,6 +18,7 @@ describe('PassportService', () => {
     ledgerEntry: {
       findUnique: jest.Mock;
       findFirst: jest.Mock;
+      findMany: jest.Mock;
       create: jest.Mock;
     };
   };
@@ -64,6 +65,7 @@ describe('PassportService', () => {
       ledgerEntry: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn(),
         create: jest.fn(),
       },
     };
@@ -260,7 +262,89 @@ describe('PassportService', () => {
 
       expect(result.serial).toBe('SN-001');
       expect(result.verified).toBe(true);
+      expect(result.currentOwnerId).toBe('buyer-1');
       expect(result.entries.map((e) => e.id)).toEqual(['entry-1', 'entry-2']);
+      expect(result.pagination).toEqual({ total: 2, offset: 0, limit: 50 });
+    });
+
+    it('returns the owner derived from the last TRANSFERRED entry', async () => {
+      const t1 = new Date('2026-01-01T00:00:00Z');
+      const t2 = new Date('2026-01-02T00:00:00Z');
+      const entry1 = buildEntry({
+        id: 'entry-1',
+        type: 'TRANSFERRED',
+        payload: { to: 'seller-1' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: t1,
+      });
+      const entry2 = buildEntry({
+        id: 'entry-2',
+        type: 'TRANSFERRED',
+        payload: { to: 'buyer-1' },
+        prevHash: entry1.thisHash,
+        createdAt: t2,
+      });
+
+      prisma.passport.findUnique.mockResolvedValue({
+        id: 'passport-1',
+        serialNumber: 'SN-001',
+        entries: [entry1, entry2],
+      });
+
+      const result = await service.getBySerial('SN-001');
+
+      expect(result.currentOwnerId).toBe('buyer-1');
+    });
+
+    it('returns a null owner when the passport has no TRANSFERRED entry', async () => {
+      const entry = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+
+      prisma.passport.findUnique.mockResolvedValue({
+        id: 'passport-1',
+        serialNumber: 'SN-001',
+        entries: [entry],
+      });
+
+      const result = await service.getBySerial('SN-001');
+
+      expect(result.currentOwnerId).toBeNull();
+    });
+
+    it('pages the returned entries without re-verifying a partial chain', async () => {
+      const t = new Date('2026-01-01T00:00:00Z');
+      let prevHash = GENESIS_PREV_HASH;
+      const entries = [1, 2, 3].map((n) => {
+        const entry = buildEntry({
+          id: `entry-${n}`,
+          type: 'SERVICED',
+          payload: { note: `service-${n}` },
+          prevHash,
+          createdAt: new Date(t.getTime() + n),
+        });
+        prevHash = entry.thisHash;
+        return entry;
+      });
+
+      prisma.passport.findUnique.mockResolvedValue({
+        id: 'passport-1',
+        serialNumber: 'SN-001',
+        entries,
+      });
+
+      const result = await service.getBySerial('SN-001', {
+        offset: 1,
+        limit: 1,
+      });
+
+      expect(result.verified).toBe(true);
+      expect(result.entries.map((e) => e.id)).toEqual(['entry-2']);
+      expect(result.pagination).toEqual({ total: 3, offset: 1, limit: 1 });
     });
 
     it('verifies a chain whose entries arrive out of order (same-millisecond appends)', async () => {
@@ -409,6 +493,45 @@ describe('PassportService', () => {
       await expect(service.getBySerial('missing')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('getCurrentOwner', () => {
+    it('returns the last TRANSFERRED owner for a passport', async () => {
+      const t1 = new Date('2026-01-01T00:00:00Z');
+      const t2 = new Date('2026-01-02T00:00:00Z');
+      const entry1 = buildEntry({
+        id: 'entry-1',
+        type: 'TRANSFERRED',
+        payload: { to: 'seller-1' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: t1,
+      });
+      const entry2 = buildEntry({
+        id: 'entry-2',
+        type: 'TRANSFERRED',
+        payload: { to: 'buyer-1' },
+        prevHash: entry1.thisHash,
+        createdAt: t2,
+      });
+      prisma.ledgerEntry.findMany.mockResolvedValue([entry1, entry2]);
+
+      const owner = await service.getCurrentOwner('passport-1');
+
+      expect(owner).toBe('buyer-1');
+    });
+
+    it('returns null when no ownership transfer has been recorded', async () => {
+      const entry = buildEntry({
+        id: 'entry-1',
+        type: 'AUTHENTICATED',
+        payload: { verdict: 'PASS' },
+        prevHash: GENESIS_PREV_HASH,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      prisma.ledgerEntry.findMany.mockResolvedValue([entry]);
+
+      await expect(service.getCurrentOwner('passport-1')).resolves.toBeNull();
     });
   });
 });

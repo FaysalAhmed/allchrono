@@ -126,7 +126,10 @@ export class PassportService {
     return existing;
   }
 
-  async getBySerial(serial: string) {
+  async getBySerial(
+    serial: string,
+    options?: { offset?: number; limit?: number },
+  ) {
     const passport = await this.prisma.passport.findUnique({
       where: { serialNumber: serial },
       include: { entries: { orderBy: ENTRY_ORDER } },
@@ -136,48 +139,84 @@ export class PassportService {
       throw new NotFoundException('Passport not found');
     }
 
-    const { verified, entries } = this.verifyChain(passport.entries);
+    const { ordered, verified } = this.walkChain(passport.entries);
+    const display =
+      verified || ordered.length === passport.entries.length
+        ? ordered
+        : passport.entries;
+
+    const offset = Math.max(options?.offset ?? 0, 0);
+    const limit = Math.min(Math.max(options?.limit ?? 50, 1), 50);
 
     return {
       serial: passport.serialNumber,
       verified,
-      entries,
+      currentOwnerId: this.findCurrentOwner(ordered),
+      entries: this.formatEntries(display).slice(offset, offset + limit),
+      pagination: {
+        total: display.length,
+        offset,
+        limit,
+      },
     };
   }
 
+  async getCurrentOwner(passportId: string) {
+    const entries = await this.prisma.ledgerEntry.findMany({
+      where: { passportId },
+      orderBy: ENTRY_ORDER,
+    });
+
+    return this.findCurrentOwner(this.walkChain(entries).ordered);
+  }
+
+  private findCurrentOwner(ordered: LedgerEntry[]) {
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      if (ordered[i].type === 'TRANSFERRED') {
+        const to = (ordered[i].payload as { to?: string } | null)?.to;
+        return to ?? null;
+      }
+    }
+    return null;
+  }
+
   verifyChain(entries: LedgerEntry[]) {
+    const { ordered, verified } = this.walkChain(entries);
+    const display =
+      verified || ordered.length === entries.length ? ordered : entries;
+    return { verified, entries: this.formatEntries(display) };
+  }
+
+  private walkChain(entries: LedgerEntry[]) {
     const byPrevHash = new Map<string, LedgerEntry>();
     for (const entry of entries) {
       if (byPrevHash.has(entry.prevHash)) {
-        return { verified: false, entries: this.formatEntries(entries) };
+        return { ordered: [], verified: false };
       }
       byPrevHash.set(entry.prevHash, entry);
     }
 
-    let verified = true;
-    const chainOrder: LedgerEntry[] = [];
+    const ordered: LedgerEntry[] = [];
     let current = byPrevHash.get(GENESIS_PREV_HASH);
 
     while (current) {
-      chainOrder.push(current);
-      const recomputedHash = this.signer.hashEntry({
-        type: current.type,
-        payload: current.payload as Record<string, unknown>,
-        signer: current.signer,
-        createdAt: current.createdAt,
-      });
-      if (current.thisHash !== recomputedHash) {
-        verified = false;
-      }
+      ordered.push(current);
       current = byPrevHash.get(current.thisHash);
     }
 
-    if (chainOrder.length !== entries.length) {
-      verified = false;
-    }
+    const verified =
+      ordered.length === entries.length &&
+      ordered.every((entry) => {
+        const recomputedHash = this.signer.hashEntry({
+          type: entry.type,
+          payload: entry.payload as Record<string, unknown>,
+          signer: entry.signer,
+          createdAt: entry.createdAt,
+        });
+        return entry.thisHash === recomputedHash;
+      });
 
-    const display = verified ? chainOrder : entries;
-    return { verified, entries: this.formatEntries(display) };
+    return { ordered, verified };
   }
 
   private formatEntries(entries: LedgerEntry[]) {
