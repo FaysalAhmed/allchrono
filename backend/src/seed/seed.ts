@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import * as bcrypt from 'bcryptjs';
 import { AppModule } from '../app.module';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -41,16 +42,18 @@ interface SeedTrade {
 }
 
 async function upsertUser(prisma: PrismaService, user: SeedUser) {
+  const passwordHash = await bcrypt.hash(PASSWORD, 10);
   return prisma.user.upsert({
     where: { email: user.email },
     update: {
       firstName: user.firstName,
       lastName: user.lastName,
       roles: user.roles,
+      passwordHash,
     },
     create: {
       email: user.email,
-      password: PASSWORD,
+      passwordHash,
       firstName: user.firstName,
       lastName: user.lastName,
       roles: user.roles,
