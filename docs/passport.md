@@ -180,6 +180,81 @@ Each append uses a fixed `eventId` (`seed:passport:<id>:authenticated`, etc.), s
 - fork detection → `verified: false`;
 - broken links and tampered `thisHash` → `verified: false`.
 
-## 8. Known Trade-off
+## 8. Flow Diagrams
+
+### 8.1 Passport lifecycle
+
+```mermaid
+flowchart LR
+    W[Watch created\n+ Passport] --> E1[AUTHENTICATED]
+    E1 --> E2[SERVICED]
+    E2 --> E3[RE_AUTHENTICATED]
+    E3 --> E4[TRANSFERRED\nowner: buyer]
+    E4 -.->|later resale| E5[RE_AUTHENTICATED]
+    E5 --> E6[TRANSFERRED\nnext owner]
+    E1 -.->|auth failed| E7[REJECTED]
+```
+
+Every event appends a new `ledger_entries` row. Entries are never edited or deleted.
+
+### 8.2 Append flow (write path)
+
+```mermaid
+sequenceDiagram
+    participant S as Service (other modules / seed)
+    participant PS as PassportService.appendEntry
+    participant DB as PostgreSQL
+
+    S->>PS: appendEntry(passportId, type, payload, eventId)
+    alt unsupported type
+        PS-->>S: 400 Bad Request
+    end
+    PS->>DB: BEGIN
+    alt eventId already exists
+        PS->>DB: SELECT entry WHERE eventId = ?
+        alt same type + same canonical payload
+            PS-->>S: return existing entry (replay)
+        else different body
+            PS-->>S: 409 Conflict
+        end
+    end
+    PS->>DB: SELECT id FROM passports WHERE id = ? FOR UPDATE
+    PS->>DB: SELECT thisHash FROM ledger_entries WHERE passportId = ? ORDER BY createdAt DESC, id DESC LIMIT 1
+    Note over PS: prevHash = tail.thisHash ?? GENESIS_PREV_HASH
+    Note over PS: thisHash = SHA-256(canonical(type, payload, signer, createdAt))
+    PS->>DB: INSERT ledger_entry (…, prevHash, thisHash, eventId)
+    alt unique violation on eventId (P2002)
+        PS->>DB: SELECT entry WHERE eventId = ? (the winner's row)
+        PS-->>S: replay or 409 Conflict
+    else committed
+        PS-->>S: return created entry
+    end
+    PS->>DB: COMMIT
+```
+
+### 8.3 Read & verify flow
+
+```mermaid
+flowchart TD
+    A["GET /passport/by-serial/:serial"] --> B{"passport found?"}
+    B -- "no" --> C["404 Not Found"]
+    B -- "yes" --> D["Load entries ORDER BY createdAt, id"]
+    D --> E["Build Map prevHash -> entry"]
+    E --> F{"duplicate prevHash? fork detected"}
+    F -- "yes" --> G["verified = false, ordered = []"]
+    F -- "no" --> H["Walk chain from GENESIS following thisHash links"]
+    H --> I{"all entries consumed AND every thisHash matches recompute?"}
+    I -- "yes" --> J["verified = true"]
+    I -- "no" --> K["verified = false"]
+    H --> L["Scan last TRANSFERRED entry -> currentOwnerId"]
+    J --> M["Paginate entries offset/limit"]
+    K --> M
+    G --> M
+    M --> N["Return { verified, currentOwnerId, entries, pagination }"]
+```
+
+The endpoint never throws on tampered data — it simply returns `verified: false`.
+
+## 9. Known Trade-off
 
 Chain verification is **O(n)** on every read: the full chain is re-hashed from scratch. For long-lived passports this gets expensive. A future improvement would add a materialized summary (e.g., a Merkle-tree root or accumulated hash column per entry) so reads could short-circuit instead of replaying the whole chain (see `docs/walkthrough.md`, "One Thing I'm Not Proud Of").
