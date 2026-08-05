@@ -22,7 +22,6 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.js",
     "seed": "prisma db seed",
-    "seed:dev": "ts-node src/seed/seed.ts",
     "db:push": "prisma db push"
   },
   "dependencies": {
