@@ -13,6 +13,7 @@ import { CreateWatchDto } from './dto/create-watch.dto';
 import { ListWatchesQueryDto } from './dto/list-watches-query.dto';
 import { Roles } from './decorators/roles.decorator';
 import { RolesGuard } from './guards/roles.guard';
+import { Public } from '../identity/decorators/public.decorator';
 import { AuthenticatedRequest } from './types/auth-user';
 
 @Controller('watches')
@@ -29,11 +30,13 @@ export class WatchesController {
     return this.watchesService.create(dto, req.user);
   }
 
+  @Public()
   @Get()
   async list(@Query() query: ListWatchesQueryDto) {
     return this.watchesService.list(query);
   }
 
+  @Public()
   @Get(':id')
   async findOne(@Param('id') id: string) {
     return this.watchesService.findOne(id);

@@ -3,7 +3,7 @@ import Link from 'next/link';
 const NAV_LINKS = [
   { href: '/', label: 'Catalogue' },
   { href: '/seller', label: 'Seller Console' },
-  { href: '/checkout/demo', label: 'Checkout' },
+  { href: '/login', label: 'Sign in' },
 ];
 
 export default function Header() {

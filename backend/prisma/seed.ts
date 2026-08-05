@@ -1,12 +1,12 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
+import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
 const COMMISSION_RATE = 0.07;
-const GENESIS = createHash('sha256')
-  .update('allchrono-genesis')
-  .digest('hex');
+const DEMO_PASSWORD = 'password123';
+const GENESIS = '0'.repeat(64);
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -57,7 +57,6 @@ function buildChain(entries: LedgerSeed[]) {
       payload: entry.payload,
       signer: entry.signer,
       createdAt: entry.createdAt.toISOString(),
-      prevHash,
     };
     const thisHash = sha256(JSON.stringify(canonical(body)));
     rows.push({
@@ -74,12 +73,14 @@ function buildChain(entries: LedgerSeed[]) {
 }
 
 async function main() {
+  const password = bcrypt.hashSync(DEMO_PASSWORD, 10);
+
   const seller = await prisma.user.upsert({
     where: { email: 'seller@allchrono.test' },
-    update: {},
+    update: { password },
     create: {
       email: 'seller@allchrono.test',
-      password: 'hashed-password-not-a-real-auth',
+      password,
       firstName: 'Alice',
       lastName: 'Seller',
       roles: ['SELLER'],
@@ -88,10 +89,10 @@ async function main() {
 
   const buyer = await prisma.user.upsert({
     where: { email: 'buyer@allchrono.test' },
-    update: {},
+    update: { password },
     create: {
       email: 'buyer@allchrono.test',
-      password: 'hashed-password-not-a-real-auth',
+      password,
       firstName: 'Bob',
       lastName: 'Buyer',
       roles: ['BUYER'],
@@ -100,10 +101,10 @@ async function main() {
 
   const authenticator = await prisma.user.upsert({
     where: { email: 'auth@allchrono.test' },
-    update: {},
+    update: { password },
     create: {
       email: 'auth@allchrono.test',
-      password: 'hashed-password-not-a-real-auth',
+      password,
       firstName: 'Carol',
       lastName: 'Authenticator',
       roles: ['AUTHENTICATOR'],
@@ -173,8 +174,12 @@ async function main() {
     where: { watchId: { in: watchIds } },
   });
 
-  await prisma.ledgerEntry.deleteMany({
-    where: { passportId: { in: passportIds } },
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SET session_replication_role = replica');
+    await tx.ledgerEntry.deleteMany({
+      where: { passportId: { in: passportIds } },
+    });
+    await tx.$executeRawUnsafe('SET session_replication_role = origin');
   });
 
   const draftTrade = await prisma.trade.create({
@@ -319,7 +324,9 @@ async function main() {
   }
 
   console.log('Seed complete:');
-  console.log(`  Users: seller=${seller.email}, buyer=${buyer.email}, authenticator=${authenticator.email}`);
+  console.log(
+    `  Users: seller=${seller.email}, buyer=${buyer.email}, authenticator=${authenticator.email} (password: ${DEMO_PASSWORD})`,
+  );
   console.log(`  Trades: draft=${draftTrade.id}, shipped=${shippedTrade.id}, released=${releasedTrade.id}`);
 }
 

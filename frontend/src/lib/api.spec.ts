@@ -53,6 +53,31 @@ describe('api client', () => {
     );
   });
 
+  it('unwraps the { data } envelope returned by the trades list endpoint', async () => {
+    const trade = {
+      id: 'trade-1',
+      state: 'DRAFT',
+      grossPrice: 10000,
+      commission: 700,
+      netPayout: 9300,
+    };
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { data: [trade] },
+    });
+
+    const result = await api.listTrades('token');
+
+    expect(result).toEqual([trade]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades$/),
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
+      }),
+    );
+  });
+
   it('fetches a passport by serial', async () => {
     const fetchMock = mockFetch({
       ok: true,

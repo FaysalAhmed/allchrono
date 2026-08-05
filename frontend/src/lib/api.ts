@@ -98,16 +98,22 @@ export interface AuthLoginResponse {
   user: AuthUser;
 }
 
+export interface AuthReport {
+  verdict: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
 export interface SellerTradeProjection {
   id: string;
   state: TradeState;
+  projection: 'SELLER' | 'BUYER' | null;
   grossPrice: number;
   commission: number;
   netPayout: number;
   trackingNumber: string | null;
   shipmentSlaDeadline: string | null;
-  authVerdict?: string | null;
-  authNotes?: string | null;
+  authReport: AuthReport | null;
   createdAt: string;
   updatedAt: string;
   watch: {
@@ -132,9 +138,12 @@ export class ApiError extends Error {
 }
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+  typeof window === 'undefined'
+    ? (process.env.API_URL ?? 'http://localhost:3001')
+    : (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001');
 
 let authToken: string | null = null;
+let authUser: AuthUser | null = null;
 
 export function setAuthToken(token: string | null) {
   authToken = token;
@@ -151,6 +160,30 @@ export function getAuthToken(): string | null {
   if (authToken) return authToken;
   if (typeof window !== 'undefined') {
     return localStorage.getItem('allchrono_token');
+  }
+  return null;
+}
+
+export function setAuthUser(user: AuthUser | null) {
+  authUser = user;
+  if (typeof window !== 'undefined') {
+    if (user) {
+      localStorage.setItem('allchrono_user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('allchrono_user');
+    }
+  }
+}
+
+export function getAuthUser(): AuthUser | null {
+  if (authUser) return authUser;
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('allchrono_user');
+      return raw ? (JSON.parse(raw) as AuthUser) : null;
+    } catch {
+      return null;
+    }
   }
   return null;
 }
@@ -226,13 +259,19 @@ export const api = {
   },
 
   listTrades(token?: string): Promise<SellerTradeProjection[]> {
-    return request<SellerTradeProjection[]>('/trades', { token });
+    return request<{ data: SellerTradeProjection[] }>('/trades', { token }).then(
+      (res) => res.data,
+    );
   },
 
   getTrade(id: string, token?: string): Promise<SellerTradeProjection> {
     return request<SellerTradeProjection>(`/trades/${encodeURIComponent(id)}`, {
       token,
     });
+  },
+
+  me(token?: string): Promise<AuthUser> {
+    return request<AuthUser>('/auth/me', { token });
   },
 
   submitForAuth(tradeId: string, token?: string): Promise<SellerTradeProjection> {
