@@ -9,6 +9,8 @@ import {
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { TradingService } from './trading.service';
+import { TradeProjectionService } from './trade-projection.service';
+import { EscrowIdempotencyService } from './escrow-idempotency.service';
 import { TradeState } from './enums/trade-state.enum';
 import { AuthVerdict } from './enums/auth-verdict.enum';
 
@@ -81,7 +83,12 @@ describe('TradingService', () => {
     };
 
     const moduleRef = await Test.createTestingModule({
-      providers: [TradingService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        TradingService,
+        { provide: PrismaService, useValue: prisma },
+        TradeProjectionService,
+        EscrowIdempotencyService,
+      ],
     }).compile();
 
     service = moduleRef.get(TradingService);

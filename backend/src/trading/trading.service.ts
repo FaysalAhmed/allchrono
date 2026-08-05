@@ -1,4 +1,3 @@
-import { createHash } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -22,34 +21,15 @@ import {
 } from './domain/trade-state-machine';
 import { computeCommission, computeNetPayout } from './domain/commission';
 import { AuthenticatedUser } from './types/auth-user';
+import {
+  TradeProjectionService,
+  TRADE_INCLUDE,
+  TradeWithRelations,
+} from './trade-projection.service';
+import { EscrowIdempotencyService } from './escrow-idempotency.service';
 
 const DISPUTE_WINDOW_DAYS = 14;
 const SHIPMENT_SLA_DAYS = 3;
-
-const TRADE_INCLUDE = {
-  watch: {
-    select: {
-      id: true,
-      referenceNumber: true,
-      brand: true,
-      model: true,
-      serialNumber: true,
-      condition: true,
-      photos: true,
-    },
-  },
-  seller: { select: { id: true, firstName: true, lastName: true } },
-  buyer: { select: { id: true, firstName: true, lastName: true } },
-  authReport: {
-    select: { verdict: true, notes: true, createdAt: true },
-  },
-} as const;
-
-type TradeWithRelations = Prisma.TradeGetPayload<{
-  include: typeof TRADE_INCLUDE;
-}>;
-
-type TradeView = ReturnType<TradingService['formatTrade']>;
 
 function addDays(date: Date, days: number): Date {
   const result = new Date(date);
@@ -59,7 +39,11 @@ function addDays(date: Date, days: number): Date {
 
 @Injectable()
 export class TradingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly projection: TradeProjectionService,
+    private readonly escrowIdempotency: EscrowIdempotencyService,
+  ) {}
 
   async create(dto: CreateTradeDto, user: AuthenticatedUser) {
     const buyerId = this.userId(user);
@@ -103,7 +87,7 @@ export class TradingService {
       include: TRADE_INCLUDE,
     });
 
-    return this.formatTrade(trade, user);
+    return this.projection.formatTrade(trade, user);
   }
 
   async listForUser(user: AuthenticatedUser) {
@@ -118,13 +102,13 @@ export class TradingService {
       include: TRADE_INCLUDE,
     });
 
-    return { data: trades.map((trade) => this.formatTrade(trade, user)) };
+    return { data: trades.map((trade) => this.projection.formatTrade(trade, user)) };
   }
 
   async getById(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertParticipant(trade, user);
-    return this.formatTrade(trade, user);
+    return this.projection.formatTrade(trade, user);
   }
 
   async submitForAuth(tradeId: string, user: AuthenticatedUser) {
@@ -169,7 +153,7 @@ export class TradingService {
       });
     });
 
-    return this.formatTrade(updated, user);
+    return this.projection.formatTrade(updated, user);
   }
 
   async fundEscrow(
@@ -185,13 +169,17 @@ export class TradingService {
     const trade = await this.getTrade(tradeId);
     this.assertBuyer(trade, user);
 
-    const requestBodyHash = this.hashRequestBody(dto);
+    const requestBodyHash = this.escrowIdempotency.hashRequestBody(dto);
     const existing = await this.prisma.idempotencyKey.findUnique({
       where: { idempotencyKey },
     });
 
     if (existing) {
-      return this.replayIdempotency(existing, trade, requestBodyHash);
+      return this.escrowIdempotency.replayIdempotency(
+        existing,
+        trade.id,
+        requestBodyHash,
+      );
     }
 
     TradeStateMachine.assertTransition(
@@ -211,7 +199,7 @@ export class TradingService {
           include: TRADE_INCLUDE,
         });
 
-        const response = this.formatTrade(updated, user);
+        const response = this.projection.formatTrade(updated, user);
 
         await tx.idempotencyKey.create({
           data: {
@@ -225,12 +213,16 @@ export class TradingService {
         return response;
       });
     } catch (error) {
-      if (this.isUniqueViolation(error)) {
+      if (this.escrowIdempotency.isUniqueViolation(error)) {
         const winner = await this.prisma.idempotencyKey.findUnique({
           where: { idempotencyKey },
         });
         if (winner) {
-          return this.replayIdempotency(winner, trade, requestBodyHash);
+          return this.escrowIdempotency.replayIdempotency(
+            winner,
+            trade.id,
+            requestBodyHash,
+          );
         }
       }
       throw error;
@@ -359,52 +351,7 @@ export class TradingService {
       data: { ...data, state: to },
       include: TRADE_INCLUDE,
     });
-    return this.formatTrade(updated);
-  }
-
-  private formatTrade(trade: TradeWithRelations, caller?: AuthenticatedUser) {
-    const callerId = caller ? this.userId(caller) : undefined;
-
-    const base = {
-      id: trade.id,
-      state: trade.state,
-      watch: trade.watch,
-      seller: trade.seller,
-      buyer: trade.buyer,
-      grossPrice: Number(trade.grossPrice),
-      trackingNumber: trade.trackingNumber,
-      disputeReason: trade.disputeReason,
-      shippedAt: trade.shippedAt,
-      deliveredAt: trade.deliveredAt,
-      releasedAt: trade.releasedAt,
-      createdAt: trade.createdAt,
-      updatedAt: trade.updatedAt,
-      authReport: trade.authReport,
-    };
-
-    if (callerId && callerId === trade.sellerId) {
-      return {
-        ...base,
-        projection: 'SELLER',
-        commission: Number(trade.commission),
-        netPayout: Number(trade.netPayout),
-        shipmentSlaDeadline: trade.shipmentSlaDeadline,
-      };
-    }
-
-    if (callerId && callerId === trade.buyerId) {
-      return {
-        ...base,
-        projection: 'BUYER',
-        buyerFundedAmount:
-          trade.buyerFundedAmount != null
-            ? Number(trade.buyerFundedAmount)
-            : null,
-        disputeDeadline: trade.disputeDeadline,
-      };
-    }
-
-    return base;
+    return this.projection.formatTrade(updated);
   }
 
   private stateForVerdict(verdict: AuthVerdict): TradeState {
@@ -454,50 +401,5 @@ export class TradingService {
 
   private userId(user: AuthenticatedUser): string | undefined {
     return user?.sub ?? user?.id;
-  }
-
-  private replayIdempotency(
-    existing: Prisma.IdempotencyKeyGetPayload<{}>,
-    trade: TradeWithRelations,
-    requestBodyHash: string,
-  ): TradeView {
-    if (existing.tradeId !== trade.id) {
-      throw new ConflictException('Idempotency key is already in use');
-    }
-    if (existing.requestBodyHash !== requestBodyHash) {
-      throw new ConflictException(
-        'Idempotency key already used with a different request body',
-      );
-    }
-    return existing.responseBody as unknown as TradeView;
-  }
-
-  private hashRequestBody(dto: FundEscrowDto): string {
-    return createHash('sha256')
-      .update(JSON.stringify(this.canonicalize(dto)))
-      .digest('hex');
-  }
-
-  private canonicalize(value: unknown): unknown {
-    if (Array.isArray(value)) {
-      return value.map((item) => this.canonicalize(item));
-    }
-    if (value && typeof value === 'object') {
-      return Object.keys(value as Record<string, unknown>)
-        .sort()
-        .reduce((acc: Record<string, unknown>, key: string) => {
-          acc[key] = this.canonicalize((value as Record<string, unknown>)[key]);
-          return acc;
-        }, {});
-    }
-    return value;
-  }
-
-  private isUniqueViolation(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      (error as Prisma.PrismaClientKnownRequestError).code === 'P2002'
-    );
   }
 }
