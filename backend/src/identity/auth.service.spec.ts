@@ -19,7 +19,7 @@ describe('AuthService', () => {
   const userRow = {
     id: 'user-1',
     email: 'seller@allchrono.dev',
-    password: '',
+    passwordHash: '',
     firstName: 'Jane',
     lastName: 'Doe',
     roles: [Role.SELLER],
@@ -30,7 +30,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     passwordHash = await bcrypt.hash(password, 4);
-    userRow.password = passwordHash;
+    userRow.passwordHash = passwordHash;
 
     prisma = {
       user: {
@@ -67,7 +67,7 @@ describe('AuthService', () => {
         }),
       );
       expect(result.token).toBe('jwt-token');
-      expect(result.user).not.toHaveProperty('password');
+      expect(result.user).not.toHaveProperty('passwordHash');
       expect(result.user.id).toBe('user-1');
     });
 
@@ -95,7 +95,7 @@ describe('AuthService', () => {
       const result = await service.findById('user-1');
 
       expect(result.id).toBe('user-1');
-      expect(result).not.toHaveProperty('password');
+      expect(result).not.toHaveProperty('passwordHash');
     });
 
     it('throws 401 for an unknown user', async () => {
