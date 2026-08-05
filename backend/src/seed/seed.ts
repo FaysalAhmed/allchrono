@@ -38,7 +38,6 @@ interface SeedTrade {
   deliveredAt?: Date;
   releasedAt?: Date;
   disputeDeadline?: Date;
-  idempotencyKey: string;
 }
 
 async function upsertUser(prisma: PrismaService, user: SeedUser) {
@@ -233,7 +232,6 @@ async function main() {
       trackingNumber: 'TRK-9988-2211',
       shippedAt: new Date(Date.now() - 2 * DAY),
       disputeDeadline: new Date(Date.now() + 5 * DAY),
-      idempotencyKey: 'seed:shipped:AC-REF-2001',
     });
     await ensureAuthReport(prisma, shippedTrade.id, authenticator.id);
 
@@ -258,7 +256,6 @@ async function main() {
       deliveredAt: new Date(Date.now() - 12 * DAY),
       releasedAt: new Date(Date.now() - 5 * DAY),
       disputeDeadline: new Date(Date.now() - 5 * DAY),
-      idempotencyKey: 'seed:released:AC-REF-3001',
     });
     await ensureAuthReport(prisma, releasedTrade.id, authenticator.id);
     await seedPassportEntries(
