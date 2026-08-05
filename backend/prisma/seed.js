@@ -311,11 +311,37 @@ async function main() {
         });
       }
 
-      const entries = buildLedger(spec.passportEntries);
-      await tx.ledgerEntry.deleteMany({ where: { passportId: passport.id } });
-      await tx.ledgerEntry.createMany({
-        data: entries.map((entry) => ({ ...entry, passportId: passport.id })),
+      const existingEntries = await tx.ledgerEntry.findMany({
+        where: { passportId: passport.id },
       });
+      const existingByEventId = new Map(
+        existingEntries.map((entry) => [entry.eventId, entry]),
+      );
+      const prevHashes = new Set(existingEntries.map((entry) => entry.prevHash));
+      const tail = existingEntries.find(
+        (entry) => !prevHashes.has(entry.thisHash),
+      );
+      let prevHash = tail ? tail.thisHash : GENESIS_PREV_HASH;
+
+      for (const entry of spec.passportEntries) {
+        const eventId = `seed:${passport.id}:${entry.type}`;
+        const existing = existingByEventId.get(eventId);
+        if (existing) {
+          prevHash = existing.thisHash;
+          continue;
+        }
+        const thisHash = sha256(canonicalJson(entry));
+        await tx.ledgerEntry.create({
+          data: {
+            ...entry,
+            eventId,
+            prevHash,
+            thisHash,
+            passportId: passport.id,
+          },
+        });
+        prevHash = thisHash;
+      }
     }
   });
 }

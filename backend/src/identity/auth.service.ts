@@ -25,7 +25,7 @@ export class AuthService {
 
     const passwordMatches = await bcrypt.compare(
       dto.password,
-      user.password,
+      user.passwordHash,
     );
     if (!passwordMatches) {
       throw new UnauthorizedException('Invalid email or password');
