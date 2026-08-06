@@ -26,7 +26,10 @@ import { TradeStateMachine } from './trade-state-machine';
 import { Money } from './money';
 import { addDays } from './utils';
 import { AuthVerdict } from '../../trading/enums/auth-verdict.enum';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  EscrowAmountMismatchException,
+  TradeNotFundedException,
+} from './trade-exceptions';
 
 export const DISPUTE_WINDOW_DAYS = 14;
 export const SHIPMENT_SLA_DAYS = 3;
@@ -197,9 +200,7 @@ export class Trade {
 
   release() {
     if (this.data.buyerFundedAmount === null) {
-      throw new ConflictException(
-        'Funds can only be released to the seller from an escrow-funded trade',
-      );
+      throw new TradeNotFundedException('released');
     }
     TradeStateMachine.assertTransition(this.data.state, TradeState.RELEASED);
     this.data.state = TradeState.RELEASED;
@@ -208,9 +209,7 @@ export class Trade {
 
   refundPreShip() {
     if (this.data.buyerFundedAmount === null) {
-      throw new ConflictException(
-        'Funds can only be refunded from an escrow-funded trade',
-      );
+      throw new TradeNotFundedException('refunded');
     }
     TradeStateMachine.assertTransition(
       this.data.state,
@@ -233,9 +232,7 @@ export class Trade {
       TradeState.ESCROW_FUNDED,
     );
     if (!new Money(amount).equals(this.getGrossPrice())) {
-      throw new BadRequestException(
-        'Escrow amount must match the trade gross price',
-      );
+      throw new EscrowAmountMismatchException();
     }
     this.data.state = TradeState.ESCROW_FUNDED;
     this.data.buyerFundedAmount = amount;

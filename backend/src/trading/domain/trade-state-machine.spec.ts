@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { InvalidTradeTransitionException } from './trade-exceptions';
 import { TradeState } from '../enums/trade-state.enum';
 import {
   TERMINAL_TRADE_STATES,
@@ -60,13 +60,13 @@ describe('TradeStateMachine', () => {
       ).toBe(false);
     });
 
-    it('throws ConflictException for an invalid transition', () => {
+    it('throws InvalidTradeTransitionException for an invalid transition', () => {
       expect(() =>
         TradeStateMachine.assertTransition(
           TradeState.RELEASED,
           TradeState.SHIPPED,
         ),
-      ).toThrow(ConflictException);
+      ).toThrow(InvalidTradeTransitionException);
     });
   });
 

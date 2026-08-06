@@ -3,19 +3,22 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TradeState } from '../trading/enums/trade-state.enum';
-import {
-  formatTradeProjection,
-  TRADE_INCLUDE,
-  TradeWithRelations,
-} from '../trading/domain/trade-projection';
 import { addDays, isUniqueViolation } from '../trading/domain/utils';
-import { Trade } from '../trading/domain/trade';
+import {
+  EscrowAmountMismatchException,
+  InvalidTradeTransitionException,
+  TradeNotFundedException,
+} from '../trading/domain/trade-exceptions';
+import {
+  TradeApplicationService,
+  TradeWithRelations,
+} from '../trading/trade-application.service';
 import { AuthenticatedUser } from '../identity/types/auth-user';
 import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { canonicalHash, toJsonSafe } from './idempotency.util';
@@ -23,7 +26,11 @@ import { IDEMPOTENCY_KEY_TTL_DAYS } from './constants';
 
 @Injectable()
 export class EscrowService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+    private readonly tradeApp: TradeApplicationService,
+  ) {}
 
   async fundEscrow(
     tradeId: string,
@@ -49,142 +56,105 @@ export class EscrowService {
       return this.replayOrConflict(existing, requestBodyHash);
     }
 
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertBuyer(trade, user);
-    const aggregate = this.tradeFromRecord(trade);
-    aggregate.fundEscrow(Number(dto.amount));
+    this.tradeApp.setCachedTrade(trade);
 
+    const callerId = this.userId(user)!;
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const result = await tx.trade.updateMany({
-          where: { id: tradeId, state: TradeState.AUTH_PASSED },
-          data: {
-            state: aggregate.getState(),
-            buyerFundedAmount:
-              aggregate.getBuyerFundedAmount()?.getAmount() ?? null,
-            shipmentSlaDeadline: aggregate.getShipmentSlaDeadline(),
-          },
-        });
+      const result = await this.tradeApp.fundEscrow(
+        tradeId,
+        Number(dto.amount),
+        callerId,
+      );
 
-        const updated = await tx.trade.findUniqueOrThrow({
-          where: { id: tradeId },
-          include: TRADE_INCLUDE,
-        });
-
-        if (result.count === 0 && updated.state !== TradeState.ESCROW_FUNDED) {
-          throw new ConflictException(
-            'Trade state changed while processing the funding',
-          );
-        }
-
-        const response = formatTradeProjection(updated, this.userId(user));
-
-        await tx.idempotencyKey.create({
+      try {
+        await this.prisma.idempotencyKey.create({
           data: {
             key: idempotencyKey,
             tradeId,
             requestBodyHash,
-            responseBody: toJsonSafe(response) as Prisma.InputJsonValue,
+            responseBody: toJsonSafe(result.data) as Prisma.InputJsonValue,
           },
         });
-
-        return { replayed: result.count === 0, data: response };
-      });
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        const stored = await this.prisma.idempotencyKey.findUnique({
-          where: { key: idempotencyKey },
-        });
-        if (stored) {
-          return this.replayOrConflict(stored, requestBodyHash);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          const stored = await this.prisma.idempotencyKey.findUnique({
+            where: { key: idempotencyKey },
+          });
+          if (stored) {
+            return this.replayOrConflict(stored, requestBodyHash);
+          }
         }
+        throw error;
       }
-      throw error;
+
+      return result;
+    } catch (err) {
+      throw this.translateDomainError(err);
+    } finally {
+      this.tradeApp.setCachedTrade(null);
     }
   }
 
   async release(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertBuyerOrAdmin(trade, user);
 
     if (trade.state === TradeState.RELEASED) {
-      return formatTradeProjection(trade, this.userId(user));
+      return this.tradeApp.formatTradeProjection(trade, this.userId(user));
     }
 
-    const aggregate = this.tradeFromRecord(trade);
-    aggregate.release();
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.trade.updateMany({
-        where: {
-          id: tradeId,
-          state: { in: [TradeState.DELIVERED, TradeState.DISPUTED] },
-        },
-        data: {
-          state: aggregate.getState(),
-          releasedAt: aggregate.getReleasedAt(),
-        },
-      });
-
-      if (result.count === 0) {
-        throw new ConflictException(
-          'Trade state changed while processing the release',
-        );
-      }
-
-      await tx.sellerPayout.create({
-        data: {
-          tradeId,
-          sellerId: trade.sellerId,
-          amount: trade.netPayout,
-        },
-      });
-
-      return tx.trade.findUniqueOrThrow({
-        where: { id: tradeId },
-        include: TRADE_INCLUDE,
-      });
-    });
-
-    return formatTradeProjection(updated, this.userId(user));
+    this.tradeApp.setCachedTrade(trade);
+    const callerId = this.userId(user)!;
+    try {
+      const updated = await this.tradeApp.release(tradeId, callerId);
+      return this.tradeApp.formatTradeProjection(updated, callerId);
+    } catch (err) {
+      throw this.translateDomainError(err);
+    } finally {
+      this.tradeApp.setCachedTrade(null);
+    }
   }
 
   async refundPreShip(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertBuyerOrAdmin(trade, user);
 
     if (trade.state === TradeState.REFUNDED_PRE_SHIP) {
-      return formatTradeProjection(trade, this.userId(user));
+      return this.tradeApp.formatTradeProjection(trade, this.userId(user));
     }
 
-    const aggregate = this.tradeFromRecord(trade);
-    aggregate.refundPreShip();
-
-    return this.transitionWithRefund(
-      trade,
-      TradeState.ESCROW_FUNDED,
-      aggregate.getState(),
-      user,
-    );
+    this.tradeApp.setCachedTrade(trade);
+    const callerId = this.userId(user)!;
+    try {
+      const updated = await this.tradeApp.refundPreShip(tradeId, callerId);
+      return this.tradeApp.formatTradeProjection(updated, callerId);
+    } catch (err) {
+      throw this.translateDomainError(err);
+    } finally {
+      this.tradeApp.setCachedTrade(null);
+    }
   }
 
   async refundPostDelivery(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertAdmin(trade, user);
 
     if (trade.state === TradeState.REFUNDED_POST_DELIVERY) {
-      return formatTradeProjection(trade, this.userId(user));
+      return this.tradeApp.formatTradeProjection(trade, this.userId(user));
     }
 
-    const aggregate = this.tradeFromRecord(trade);
-    aggregate.refundPostDelivery();
-
-    return this.transitionWithRefund(
-      trade,
-      TradeState.DISPUTED,
-      aggregate.getState(),
-      user,
-    );
+    this.tradeApp.setCachedTrade(trade);
+    const callerId = this.userId(user)!;
+    try {
+      const updated = await this.tradeApp.refundPostDelivery(tradeId, callerId);
+      return this.tradeApp.formatTradeProjection(updated, callerId);
+    } catch (err) {
+      throw this.translateDomainError(err);
+    } finally {
+      this.tradeApp.setCachedTrade(null);
+    }
   }
 
   private replayOrConflict(
@@ -197,84 +167,6 @@ export class EscrowService {
     throw new ConflictException(
       'Idempotency-Key was already used with a different request body',
     );
-  }
-
-  private async getTrade(tradeId: string): Promise<TradeWithRelations> {
-    const trade = await this.prisma.trade.findUnique({
-      where: { id: tradeId },
-      include: TRADE_INCLUDE,
-    });
-
-    if (!trade) {
-      throw new NotFoundException('Trade not found');
-    }
-
-    return trade;
-  }
-
-  private tradeFromRecord(record: TradeWithRelations): Trade {
-    return Trade.fromRecord({
-      id: record.id,
-      state: record.state as TradeState,
-      sellerId: record.sellerId,
-      buyerId: record.buyerId,
-      watchId: record.watchId,
-      grossPrice: Number(record.grossPrice),
-      commission: Number(record.commission),
-      netPayout: Number(record.netPayout),
-      buyerFundedAmount: record.buyerFundedAmount
-        ? Number(record.buyerFundedAmount)
-        : null,
-      trackingNumber: record.trackingNumber,
-      disputeReason: record.disputeReason,
-      shipmentSlaDeadline: record.shipmentSlaDeadline,
-      disputeDeadline: record.disputeDeadline,
-      shippedAt: record.shippedAt,
-      deliveredAt: record.deliveredAt,
-      releasedAt: record.releasedAt,
-    });
-  }
-
-  private async transitionWithRefund(
-    trade: TradeWithRelations,
-    from: TradeState,
-    newState: TradeState,
-    user: AuthenticatedUser,
-  ) {
-    const refundAmount = trade.buyerFundedAmount;
-    if (refundAmount == null) {
-      throw new ConflictException(
-        'Funds can only be refunded from an escrow-funded trade',
-      );
-    }
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.trade.updateMany({
-        where: { id: trade.id, state: from },
-        data: { state: newState },
-      });
-
-      if (result.count === 0) {
-        throw new ConflictException(
-          'Trade state changed while processing the refund',
-        );
-      }
-
-      await tx.buyerRefund.create({
-        data: {
-          tradeId: trade.id,
-          buyerId: trade.buyerId,
-          amount: refundAmount,
-        },
-      });
-
-      return tx.trade.findUniqueOrThrow({
-        where: { id: trade.id },
-        include: TRADE_INCLUDE,
-      });
-    });
-
-    return formatTradeProjection(updated, this.userId(user));
   }
 
   private assertBuyer(trade: TradeWithRelations, user: AuthenticatedUser) {
@@ -316,6 +208,19 @@ export class EscrowService {
 
   private isAdmin(user: AuthenticatedUser): boolean {
     return (user.roles ?? []).includes('ADMIN') || user.role === 'ADMIN';
+  }
+
+  private translateDomainError(err: unknown): never {
+    if (
+      err instanceof InvalidTradeTransitionException ||
+      err instanceof TradeNotFundedException
+    ) {
+      throw new ConflictException((err as Error).message);
+    }
+    if (err instanceof EscrowAmountMismatchException) {
+      throw new BadRequestException((err as Error).message);
+    }
+    throw err;
   }
 
   private userId(user: AuthenticatedUser): string | undefined {

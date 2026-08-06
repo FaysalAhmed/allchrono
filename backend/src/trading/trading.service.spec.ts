@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TradingService } from './trading.service';
 import { TradeState } from './enums/trade-state.enum';
 import { AuthVerdict } from './enums/auth-verdict.enum';
+import { TradeApplicationService } from './trade-application.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('TradingService', () => {
   let service: TradingService;
@@ -23,6 +25,7 @@ describe('TradingService', () => {
     authenticationReport: { create: jest.Mock };
     $transaction: jest.Mock;
   };
+  let eventEmitter: EventEmitter2;
 
   const seller = { id: 'seller-1', firstName: 'Jane', lastName: 'Doe' };
   const buyer = { id: 'buyer-1', firstName: 'John', lastName: 'Smith' };
@@ -76,8 +79,19 @@ describe('TradingService', () => {
       $transaction: jest.fn((fn) => fn(prisma)),
     };
 
+    eventEmitter = {
+      emit: jest.fn(),
+      on: jest.fn(),
+      once: jest.fn(),
+    } as unknown as EventEmitter2;
+
     const moduleRef = await Test.createTestingModule({
-      providers: [TradingService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        TradingService,
+        TradeApplicationService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: EventEmitter2, useValue: eventEmitter },
+      ],
     }).compile();
 
     service = moduleRef.get(TradingService);
