@@ -13,10 +13,11 @@ import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { DisputeDto } from './dto/dispute.dto';
 import { Roles } from '../identity/decorators/roles.decorator';
 import { RolesGuard } from '../identity/guards/roles.guard';
+import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
-@UseGuards(RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class TradingController {
   constructor(private readonly tradingService: TradingService) {}
 
