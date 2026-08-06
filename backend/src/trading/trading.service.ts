@@ -183,9 +183,6 @@ export class TradingService {
     this.assertBuyer(trade, user);
 
     if (trade.state === TradeState.ESCROW_FUNDED) {
-      if (trade.idempotencyKey === idempotencyKey) {
-        return this.formatTrade(trade, user);
-      }
       throw new ConflictException('Escrow already funded for this trade');
     }
 
@@ -197,7 +194,6 @@ export class TradingService {
     return this.transitionAndFormat(trade, TradeState.ESCROW_FUNDED, {
       buyerFundedAmount: dto.amount,
       shipmentSlaDeadline: addDays(new Date(), SHIPMENT_SLA_DAYS),
-      idempotencyKey,
     });
   }
 

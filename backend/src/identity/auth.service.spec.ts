@@ -19,7 +19,7 @@ describe('AuthService', () => {
   const userRow = {
     id: 'user-1',
     email: 'seller@allchrono.dev',
-    password: '',
+    passwordHash: '',
     firstName: 'Jane',
     lastName: 'Doe',
     roles: [Role.SELLER],
@@ -30,7 +30,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     passwordHash = await bcrypt.hash(password, 4);
-    userRow.password = passwordHash;
+    userRow.passwordHash = passwordHash;
 
     prisma = {
       user: {

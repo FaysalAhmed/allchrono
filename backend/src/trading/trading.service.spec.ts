@@ -283,7 +283,6 @@ describe('TradingService', () => {
           data: expect.objectContaining({
             state: TradeState.ESCROW_FUNDED,
             buyerFundedAmount: 10000,
-            idempotencyKey: 'key-1',
             shipmentSlaDeadline: expect.any(Date),
           }),
         }),
@@ -291,26 +290,11 @@ describe('TradingService', () => {
       expect(result.state).toBe(TradeState.ESCROW_FUNDED);
     });
 
-    it('replays the same key idempotently without double-funding', async () => {
-      prisma.trade.findUnique.mockResolvedValue(fundedTrade());
-      prisma.trade.update.mockResolvedValue(fundedTrade());
-
-      const result = await service.fundEscrow(
-        'trade-1',
-        { amount: 10000 },
-        'key-1',
-        buyerUser,
-      );
-
-      expect(prisma.trade.update).not.toHaveBeenCalled();
-      expect(result.state).toBe(TradeState.ESCROW_FUNDED);
-    });
-
-    it('conflicts when already funded with a different key', async () => {
+    it('conflicts when already funded', async () => {
       prisma.trade.findUnique.mockResolvedValue(fundedTrade());
 
       await expect(
-        service.fundEscrow('trade-1', { amount: 10000 }, 'key-2', buyerUser),
+        service.fundEscrow('trade-1', { amount: 10000 }, 'key-1', buyerUser),
       ).rejects.toThrow(ConflictException);
     });
 
