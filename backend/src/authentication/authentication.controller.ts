@@ -8,10 +8,10 @@ import {
 } from '@nestjs/common';
 import { TradingService } from '../trading/trading.service';
 import { RecordVerdictDto } from '../trading/dto/record-verdict.dto';
-import { Roles } from '../trading/decorators/roles.decorator';
-import { RolesGuard } from '../trading/guards/roles.guard';
+import { Roles } from '../identity/decorators/roles.decorator';
+import { RolesGuard } from '../identity/guards/roles.guard';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
-import { AuthenticatedRequest } from '../trading/types/auth-user';
+import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
 @UseGuards(JwtAuthGuard, RolesGuard)

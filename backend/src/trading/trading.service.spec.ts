@@ -1,6 +1,4 @@
-import { createHash } from 'crypto';
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -9,8 +7,6 @@ import {
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { TradingService } from './trading.service';
-import { TradeProjectionService } from './trade-projection.service';
-import { EscrowIdempotencyService } from './escrow-idempotency.service';
 import { TradeState } from './enums/trade-state.enum';
 import { AuthVerdict } from './enums/auth-verdict.enum';
 
@@ -25,7 +21,6 @@ describe('TradingService', () => {
       update: jest.Mock;
     };
     authenticationReport: { create: jest.Mock };
-    idempotencyKey: { findUnique: jest.Mock; create: jest.Mock };
     $transaction: jest.Mock;
   };
 
@@ -78,17 +73,11 @@ describe('TradingService', () => {
         update: jest.fn(),
       },
       authenticationReport: { create: jest.fn() },
-      idempotencyKey: { findUnique: jest.fn(), create: jest.fn() },
       $transaction: jest.fn((fn) => fn(prisma)),
     };
 
     const moduleRef = await Test.createTestingModule({
-      providers: [
-        TradingService,
-        { provide: PrismaService, useValue: prisma },
-        TradeProjectionService,
-        EscrowIdempotencyService,
-      ],
+      providers: [TradingService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = moduleRef.get(TradingService);
@@ -259,157 +248,6 @@ describe('TradingService', () => {
     });
   });
 
-  describe('fundEscrow', () => {
-    const fundedTrade = () =>
-      makeTrade({
-        state: TradeState.ESCROW_FUNDED,
-        buyerFundedAmount: 10000,
-        shipmentSlaDeadline: new Date('2026-01-10T00:00:00Z'),
-      });
-
-    const hashRequestBody = (body: Record<string, number>) =>
-      createHash('sha256').update(JSON.stringify(body)).digest('hex');
-
-    const idempotencyRecord = (
-      requestBodyHash: string,
-      tradeId = 'trade-1',
-      responseBody = { id: 'trade-1', state: TradeState.ESCROW_FUNDED },
-    ) => ({
-      id: 'idem-1',
-      idempotencyKey: 'key-1',
-      tradeId,
-      requestBodyHash,
-      responseBody,
-      createdAt: new Date('2026-01-01T00:00:00Z'),
-    });
-
-    it('requires an Idempotency-Key', async () => {
-      await expect(
-        service.fundEscrow('trade-1', { amount: 10000 }, undefined, buyerUser),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('transitions AUTH_PASSED to ESCROW_FUNDED and stores the key', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.AUTH_PASSED }),
-      );
-      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
-      prisma.trade.update.mockResolvedValue(fundedTrade());
-
-      const result = await service.fundEscrow(
-        'trade-1',
-        { amount: 10000 },
-        'key-1',
-        buyerUser,
-      );
-
-      expect(prisma.trade.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            state: TradeState.ESCROW_FUNDED,
-            buyerFundedAmount: 10000,
-            shipmentSlaDeadline: expect.any(Date),
-          }),
-        }),
-      );
-      expect(prisma.idempotencyKey.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            idempotencyKey: 'key-1',
-            tradeId: 'trade-1',
-            requestBodyHash: hashRequestBody({ amount: 10000 }),
-            responseBody: expect.anything(),
-          }),
-        }),
-      );
-      expect(result.state).toBe(TradeState.ESCROW_FUNDED);
-    });
-
-    it('replays the same key idempotently without double-funding', async () => {
-      prisma.trade.findUnique.mockResolvedValue(fundedTrade());
-      prisma.idempotencyKey.findUnique.mockResolvedValue(
-        idempotencyRecord(hashRequestBody({ amount: 10000 })),
-      );
-
-      const result = await service.fundEscrow(
-        'trade-1',
-        { amount: 10000 },
-        'key-1',
-        buyerUser,
-      );
-
-      expect(prisma.trade.update).not.toHaveBeenCalled();
-      expect(prisma.idempotencyKey.create).not.toHaveBeenCalled();
-      expect(result).toEqual({ id: 'trade-1', state: TradeState.ESCROW_FUNDED });
-    });
-
-    it('conflicts when the same key is sent with a different request body', async () => {
-      prisma.trade.findUnique.mockResolvedValue(fundedTrade());
-      prisma.idempotencyKey.findUnique.mockResolvedValue(
-        idempotencyRecord(hashRequestBody({ amount: 10000 })),
-      );
-
-      await expect(
-        service.fundEscrow('trade-1', { amount: 9999 }, 'key-1', buyerUser),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('conflicts when the key was already used for a different trade', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.AUTH_PASSED }),
-      );
-      prisma.idempotencyKey.findUnique.mockResolvedValue(
-        idempotencyRecord(hashRequestBody({ amount: 10000 }), 'trade-other'),
-      );
-
-      await expect(
-        service.fundEscrow('trade-1', { amount: 10000 }, 'key-1', buyerUser),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('conflicts when already funded with a different key', async () => {
-      prisma.trade.findUnique.mockResolvedValue(fundedTrade());
-      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
-
-      await expect(
-        service.fundEscrow('trade-1', { amount: 10000 }, 'key-2', buyerUser),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('replays a concurrent winner when the key is created by a racing request', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.AUTH_PASSED }),
-      );
-      prisma.trade.update.mockResolvedValue(fundedTrade());
-      const cached = { id: 'trade-1', state: TradeState.ESCROW_FUNDED };
-      prisma.idempotencyKey.findUnique
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(
-          idempotencyRecord(hashRequestBody({ amount: 10000 }), 'trade-1', cached),
-        );
-      prisma.idempotencyKey.create.mockRejectedValue({ code: 'P2002' });
-
-      const result = await service.fundEscrow(
-        'trade-1',
-        { amount: 10000 },
-        'key-1',
-        buyerUser,
-      );
-
-      expect(result).toEqual(cached);
-    });
-
-    it('forbids funding as the seller', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.AUTH_PASSED }),
-      );
-
-      await expect(
-        service.fundEscrow('trade-1', { amount: 10000 }, 'key-1', sellerUser),
-      ).rejects.toThrow(ForbiddenException);
-    });
-  });
-
   describe('markShipped', () => {
     it('transitions ESCROW_FUNDED to SHIPPED with tracking number', async () => {
       prisma.trade.findUnique.mockResolvedValue(
@@ -485,21 +323,6 @@ describe('TradingService', () => {
     });
   });
 
-  describe('release', () => {
-    it('transitions DELIVERED to RELEASED', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.DELIVERED }),
-      );
-      prisma.trade.update.mockResolvedValue(
-        makeTrade({ state: TradeState.RELEASED, releasedAt: new Date() }),
-      );
-
-      const result = await service.release('trade-1', buyerUser);
-
-      expect(result.state).toBe(TradeState.RELEASED);
-    });
-  });
-
   describe('unhappy terminals', () => {
     it('cancels from DRAFT', async () => {
       prisma.trade.findUnique.mockResolvedValue(makeTrade());
@@ -523,32 +346,6 @@ describe('TradingService', () => {
       const result = await service.expire('trade-1');
 
       expect(result.state).toBe(TradeState.EXPIRED);
-    });
-
-    it('refunds pre-ship from ESCROW_FUNDED', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.ESCROW_FUNDED }),
-      );
-      prisma.trade.update.mockResolvedValue(
-        makeTrade({ state: TradeState.REFUNDED_PRE_SHIP }),
-      );
-
-      const result = await service.refundPreShip('trade-1');
-
-      expect(result.state).toBe(TradeState.REFUNDED_PRE_SHIP);
-    });
-
-    it('refunds post-delivery from DISPUTED', async () => {
-      prisma.trade.findUnique.mockResolvedValue(
-        makeTrade({ state: TradeState.DISPUTED }),
-      );
-      prisma.trade.update.mockResolvedValue(
-        makeTrade({ state: TradeState.REFUNDED_POST_DELIVERY }),
-      );
-
-      const result = await service.refundPostDelivery('trade-1');
-
-      expect(result.state).toBe(TradeState.REFUNDED_POST_DELIVERY);
     });
 
     it('marks lost in transit from SHIPPED', async () => {

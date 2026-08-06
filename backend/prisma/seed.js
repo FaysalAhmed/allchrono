@@ -16,10 +16,13 @@ function sha256(input) {
 }
 
 function sortKeys(value) {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
   if (Array.isArray(value)) {
     return value.map(sortKeys);
   }
-  if (value && typeof value === 'object') {
+  if (value !== null && typeof value === 'object') {
     return Object.keys(value)
       .sort()
       .reduce((acc, key) => {
@@ -32,16 +35,6 @@ function sortKeys(value) {
 
 function canonicalJson(entry) {
   return JSON.stringify(sortKeys(entry));
-}
-
-function buildLedger(entries) {
-  let prevHash = GENESIS_PREV_HASH;
-  return entries.map((entry) => {
-    const thisHash = sha256(canonicalJson(entry));
-    const row = { ...entry, prevHash, thisHash };
-    prevHash = thisHash;
-    return row;
-  });
 }
 
 function tradeAmounts(grossPrice) {
@@ -90,16 +83,18 @@ const SEED_WATCHES = [
       deliveredAt: null,
       releasedAt: null,
       disputeDeadline: null,
+      disputeReason: null,
     },
     authReport: null,
     passportEntries: [
       {
-        type: 'AUTHENTICATED',
+        type: 'CREATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 30 * DAY_MS),
         payload: {
-          verdict: 'PASS',
-          examiner: 'authenticator@allchrono.dev',
-          authenticatedAt: new Date(now - 6 * DAY_MS).toISOString(),
+          brand: 'Rolex',
+          model: 'Submariner Date',
+          serialNumber: 'M882310',
         },
       },
     ],
@@ -114,11 +109,14 @@ const SEED_WATCHES = [
     photos: ['https://images.allchrono.dev/omega-speedmaster-2091.jpg'],
     trade: {
       state: 'SHIPPED',
+      buyerFundedAmount: 8200,
       trackingNumber: 'TRK-8841-2209',
       shippedAt: new Date(now - 2 * DAY_MS),
+      shipmentSlaDeadline: new Date(now + 1 * DAY_MS),
       deliveredAt: null,
       releasedAt: null,
       disputeDeadline: new Date(now + 5 * DAY_MS),
+      disputeReason: null,
     },
     authReport: {
       verdict: 'PASS',
@@ -127,8 +125,19 @@ const SEED_WATCHES = [
     },
     passportEntries: [
       {
+        type: 'CREATED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 20 * DAY_MS),
+        payload: {
+          brand: 'Omega',
+          model: 'Speedmaster Moonwatch',
+          serialNumber: 'S890209',
+        },
+      },
+      {
         type: 'AUTHENTICATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 5 * DAY_MS),
         payload: {
           verdict: 'PASS',
           examiner: 'authenticator@allchrono.dev',
@@ -138,6 +147,7 @@ const SEED_WATCHES = [
       {
         type: 'SERVICED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 4 * DAY_MS),
         payload: {
           service: 'Complete service',
           result: 'PASS',
@@ -156,11 +166,14 @@ const SEED_WATCHES = [
     photos: ['https://images.allchrono.dev/patek-nautilus-3320.jpg'],
     trade: {
       state: 'RELEASED',
+      buyerFundedAmount: 34000,
       trackingNumber: 'TRK-5510-8834',
       shippedAt: new Date(now - 20 * DAY_MS),
+      shipmentSlaDeadline: new Date(now - 18 * DAY_MS),
       deliveredAt: new Date(now - 14 * DAY_MS),
       releasedAt: new Date(now - 10 * DAY_MS),
       disputeDeadline: new Date(now - 9 * DAY_MS),
+      disputeReason: null,
     },
     authReport: {
       verdict: 'PASS',
@@ -169,8 +182,19 @@ const SEED_WATCHES = [
     },
     passportEntries: [
       {
+        type: 'CREATED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 40 * DAY_MS),
+        payload: {
+          brand: 'Patek Philippe',
+          model: 'Nautilus 5711/1A',
+          serialNumber: 'P661009',
+        },
+      },
+      {
         type: 'AUTHENTICATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 25 * DAY_MS),
         payload: {
           verdict: 'PASS',
           examiner: 'authenticator@allchrono.dev',
@@ -180,6 +204,7 @@ const SEED_WATCHES = [
       {
         type: 'SERVICED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 22 * DAY_MS),
         payload: {
           service: 'Full service',
           result: 'PASS',
@@ -189,6 +214,7 @@ const SEED_WATCHES = [
       {
         type: 'RE_AUTHENTICATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 18 * DAY_MS),
         payload: {
           verdict: 'PASS',
           examiner: 'authenticator@allchrono.dev',
@@ -198,6 +224,7 @@ const SEED_WATCHES = [
       {
         type: 'TRANSFERRED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 10 * DAY_MS),
         payload: {
           from: 'seller@allchrono.dev',
           to: 'buyer@allchrono.dev',
@@ -277,11 +304,14 @@ async function main() {
         grossPrice: amounts.grossPrice,
         commission: amounts.commission,
         netPayout: amounts.netPayout,
+        buyerFundedAmount: spec.trade.buyerFundedAmount ?? null,
         trackingNumber: spec.trade.trackingNumber,
-        shippedAt: spec.trade.shippedAt,
-        deliveredAt: spec.trade.deliveredAt,
-        releasedAt: spec.trade.releasedAt,
-        disputeDeadline: spec.trade.disputeDeadline,
+        disputeReason: spec.trade.disputeReason ?? null,
+        shipmentSlaDeadline: spec.trade.shipmentSlaDeadline ?? null,
+        disputeDeadline: spec.trade.disputeDeadline ?? null,
+        shippedAt: spec.trade.shippedAt ?? null,
+        deliveredAt: spec.trade.deliveredAt ?? null,
+        releasedAt: spec.trade.releasedAt ?? null,
         watchId: watch.id,
         sellerId: seller.id,
         buyerId: buyer.id,
@@ -324,21 +354,21 @@ async function main() {
       let prevHash = tail ? tail.thisHash : GENESIS_PREV_HASH;
 
       for (const entry of spec.passportEntries) {
-        const eventId = `seed:${passport.id}:${entry.type}`;
+        const eventId = `seed:${passport.id}:${entry.type}:${entry.createdAt.getTime()}`;
         const existing = existingByEventId.get(eventId);
         if (existing) {
           prevHash = existing.thisHash;
           continue;
         }
-        const thisHash = sha256(canonicalJson(entry));
+        const content = {
+          type: entry.type,
+          payload: entry.payload,
+          signer: entry.signer,
+          createdAt: entry.createdAt,
+        };
+        const thisHash = sha256(canonicalJson(content));
         await tx.ledgerEntry.create({
-          data: {
-            ...entry,
-            eventId,
-            prevHash,
-            thisHash,
-            passportId: passport.id,
-          },
+          data: { ...content, eventId, prevHash, thisHash, passportId: passport.id },
         });
         prevHash = thisHash;
       }

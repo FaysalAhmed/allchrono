@@ -3,9 +3,12 @@ import { WatchesController } from './watches.controller';
 import { WatchesService } from './watches.service';
 import { CreateWatchDto } from './dto/create-watch.dto';
 import { ListWatchesQueryDto } from './dto/list-watches-query.dto';
-import { AuthenticatedRequest, AuthenticatedUser } from './types/auth-user';
+import {
+  AuthenticatedRequest,
+  AuthenticatedUser,
+} from '../identity/types/auth-user';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
-import { RolesGuard } from './guards/roles.guard';
+import { RolesGuard } from '../identity/guards/roles.guard';
 
 describe('WatchesController', () => {
   let controller: WatchesController;

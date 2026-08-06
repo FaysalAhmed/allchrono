@@ -5,9 +5,9 @@ import { RecordVerdictDto } from '../trading/dto/record-verdict.dto';
 import {
   AuthenticatedRequest,
   AuthenticatedUser,
-} from '../trading/types/auth-user';
+} from '../identity/types/auth-user';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
-import { RolesGuard } from '../trading/guards/roles.guard';
+import { RolesGuard } from '../identity/guards/roles.guard';
 
 describe('AuthenticationController', () => {
   let controller: AuthenticationController;
