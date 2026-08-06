@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ExecutionContext, ForbiddenException, INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../../src/app.module';
+import { JwtAuthGuard } from '../../src/identity/guards/jwt-auth.guard';
 import { RolesGuard } from '../../src/identity/guards/roles.guard';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -60,6 +61,8 @@ describe('Trade lifecycle (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)
       .useValue(createMockGuard())
       .compile();
