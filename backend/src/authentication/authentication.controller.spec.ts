@@ -6,6 +6,8 @@ import {
   AuthenticatedRequest,
   AuthenticatedUser,
 } from '../trading/types/auth-user';
+import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
+import { RolesGuard } from '../trading/guards/roles.guard';
 
 describe('AuthenticationController', () => {
   let controller: AuthenticationController;
@@ -16,7 +18,12 @@ describe('AuthenticationController', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthenticationController],
       providers: [{ provide: TradingService, useValue: service }],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = moduleRef.get(AuthenticationController);
   });
