@@ -1,14 +1,25 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { AppModule } from '../../src/app.module';
+import { PassportService } from '../../src/passport/passport.service';
+import {
+  GENESIS_PREV_HASH,
+  PassportSigner,
+} from '../../src/passport/passport-signer.service';
 
 jest.setTimeout(30000);
 
 describe('Passport chain verification (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let passportService: PassportService;
+  let signer: PassportSigner;
   let passportId: string;
+
+  const runId = Date.now();
+  const serial = `PASSPORT-E2E-${runId}`;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -19,199 +30,79 @@ describe('Passport chain verification (e2e)', () => {
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
+    passportService = moduleRef.get(PassportService);
+    signer = moduleRef.get(PassportSigner);
 
     const passport = await prisma.passport.create({
-      data: { serialNumber: 'PASSPORT-E2E-001' },
+      data: { serialNumber: serial },
     });
     passportId = passport.id;
   });
 
   afterAll(async () => {
+    // ledger_entries is append-only; disable the trigger just long enough to
+    // clean up the rows this suite created, then re-enable it.
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE "ledger_entries" DISABLE TRIGGER "trg_ledger_entries_append_only"',
+    );
     await prisma.ledgerEntry.deleteMany({ where: { passportId } });
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE "ledger_entries" ENABLE TRIGGER "trg_ledger_entries_append_only"',
+    );
     await prisma.passport.delete({ where: { id: passportId } });
     await app.close();
   });
 
-  it('verifies an intact hash chain', async () => {
-    const crypto = require('crypto');
+  it('returns verified=true for an intact hash chain via the public endpoint', async () => {
+    await passportService.appendEntry(
+      passportId,
+      'AUTHENTICATED',
+      { verdict: 'PASS' },
+      `e2e-passport-${runId}-1`,
+    );
+    await passportService.appendEntry(
+      passportId,
+      'SERVICED',
+      { service: 'Full service' },
+      `e2e-passport-${runId}-2`,
+    );
 
-    function canonical(value: unknown): unknown {
-      if (Array.isArray(value)) {
-        return value.map(canonical);
-      }
-      if (value && typeof value === 'object') {
-        return Object.keys(value as Record<string, unknown>)
-          .sort()
-          .reduce((acc: Record<string, unknown>, key: string) => {
-            acc[key] = canonical((value as Record<string, unknown>)[key]);
-            return acc;
-          }, {});
-      }
-      return value;
-    }
+    const res = await request(app.getHttpServer())
+      .get(`/passport/by-serial/${serial}`)
+      .expect(200);
 
-    function sha256(input: string): string {
-      return crypto.createHash('sha256').update(input).digest('hex');
-    }
-
-    const genesis = sha256('allchrono-genesis');
-
-    const entries = [
-      {
-        type: 'AUTHENTICATED',
-        payload: { verdict: 'PASS' },
-        signer: 'allchrono-signer',
-        createdAt: new Date('2026-01-01T00:00:00Z'),
-      },
-      {
-        type: 'SERVICED',
-        payload: { service: 'Full service' },
-        signer: 'allchrono-signer',
-        createdAt: new Date('2026-01-02T00:00:00Z'),
-      },
-    ];
-
-    const rows: any[] = [];
-    let prevHash = genesis;
-    for (const entry of entries) {
-      const body = {
-        type: entry.type,
-        payload: entry.payload,
-        signer: entry.signer,
-        createdAt: entry.createdAt.toISOString(),
-        prevHash,
-      };
-      const thisHash = sha256(JSON.stringify(canonical(body)));
-      rows.push({
-        ...entry,
-        prevHash,
-        thisHash,
-      });
-      prevHash = thisHash;
-    }
-
-    await prisma.ledgerEntry.createMany({
-      data: rows.map((row) => ({ ...row, passportId })),
-    });
-
-    const saved = await prisma.ledgerEntry.findMany({
-      where: { passportId },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    let verifyPrev = genesis;
-    let verified = true;
-    for (const row of saved) {
-      const body = {
-        type: row.type,
-        payload: row.payload as Record<string, unknown>,
-        signer: row.signer,
-        createdAt: row.createdAt.toISOString(),
-        prevHash: verifyPrev,
-      };
-      const expectedHash = sha256(JSON.stringify(canonical(body)));
-      if (row.thisHash !== expectedHash || row.prevHash !== verifyPrev) {
-        verified = false;
-        break;
-      }
-      verifyPrev = row.thisHash;
-    }
-
-    expect(verified).toBe(true);
-    expect(saved).toHaveLength(2);
+    expect(res.body.verified).toBe(true);
+    expect(res.body.entries).toHaveLength(2);
+    expect(res.body.entries[0].prevHash).toBe(GENESIS_PREV_HASH);
+    expect(res.body.entries[1].prevHash).toBe(res.body.entries[0].thisHash);
   });
 
-  it('detects a tampered ledger entry', async () => {
-    const crypto = require('crypto');
-
-    function canonical(value: unknown): unknown {
-      if (Array.isArray(value)) {
-        return value.map(canonical);
-      }
-      if (value && typeof value === 'object') {
-        return Object.keys(value as Record<string, unknown>)
-          .sort()
-          .reduce((acc: Record<string, unknown>, key: string) => {
-            acc[key] = canonical((value as Record<string, unknown>)[key]);
-            return acc;
-          }, {});
-      }
-      return value;
-    }
-
-    function sha256(input: string): string {
-      return crypto.createHash('sha256').update(input).digest('hex');
-    }
-
-    const genesis = sha256('allchrono-genesis-tamper');
-
-    const entries = [
-      {
-        type: 'CREATED',
-        payload: { brand: 'Omega' },
-        signer: 'allchrono-signer',
-        createdAt: new Date('2026-01-01T00:00:00Z'),
-      },
-      {
-        type: 'AUTHENTICATED',
-        payload: { verdict: 'PASS' },
-        signer: 'allchrono-signer',
-        createdAt: new Date('2026-01-02T00:00:00Z'),
-      },
-    ];
-
-    const rows: any[] = [];
-    let prevHash = genesis;
-    for (const entry of entries) {
-      const body = {
-        type: entry.type,
-        payload: entry.payload,
-        signer: entry.signer,
-        createdAt: entry.createdAt.toISOString(),
-        prevHash,
-      };
-      const thisHash = sha256(JSON.stringify(canonical(body)));
-      rows.push({
-        ...entry,
-        prevHash,
-        thisHash,
-      });
-      prevHash = thisHash;
-    }
-
-    await prisma.ledgerEntry.createMany({
-      data: rows.map((row) => ({ ...row, passportId })),
-    });
-
-    // Tamper with the second entry payload directly in DB
-    await prisma.ledgerEntry.updateMany({
-      where: { passportId, type: 'AUTHENTICATED' },
-      data: { payload: { verdict: 'FAIL' } },
-    });
-
-    const saved = await prisma.ledgerEntry.findMany({
+  it('returns verified=false for an inconsistent row, without throwing', async () => {
+    // The append-only trigger forbids UPDATE/DELETE on ledger_entries, so a
+    // tampered row is simulated by INSERTing an entry whose thisHash does not
+    // match its canonical content. INSERTs are allowed; chain verification on
+    // read must fail.
+    const last = await prisma.ledgerEntry.findFirst({
       where: { passportId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
-    let verifyPrev = genesis;
-    let verified = true;
-    for (const row of saved) {
-      const body = {
-        type: row.type,
-        payload: row.payload as Record<string, unknown>,
-        signer: row.signer,
-        createdAt: row.createdAt.toISOString(),
-        prevHash: verifyPrev,
-      };
-      const expectedHash = sha256(JSON.stringify(canonical(body)));
-      if (row.thisHash !== expectedHash || row.prevHash !== verifyPrev) {
-        verified = false;
-        break;
-      }
-      verifyPrev = row.thisHash;
-    }
+    await prisma.ledgerEntry.create({
+      data: {
+        passportId,
+        type: 'TRANSFERRED',
+        payload: { to: 'tampered-owner' },
+        signer: signer.getSignerId(),
+        prevHash: last!.thisHash,
+        thisHash: 'f'.repeat(64),
+        eventId: `e2e-passport-tamper-${runId}`,
+      },
+    });
 
-    expect(verified).toBe(false);
+    const res = await request(app.getHttpServer())
+      .get(`/passport/by-serial/${serial}`)
+      .expect(200);
+
+    expect(res.body.verified).toBe(false);
   });
 });

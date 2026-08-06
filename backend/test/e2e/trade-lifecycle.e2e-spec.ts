@@ -1,50 +1,52 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../../src/app.module';
-import { RolesGuard } from '../../src/trading/guards/roles.guard';
-import { ExecutionContext } from '@nestjs/common';
+import { RolesGuard } from '../../src/identity/guards/roles.guard';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { ROLES_KEY } from '../../src/trading/decorators/roles.decorator';
+import { ROLES_KEY } from '../../src/identity/decorators/roles.decorator';
 import { Request } from 'express';
 
 jest.setTimeout(30000);
 
-const createMockGuard = () => ({
-  canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = Reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+const createMockGuard = () => {
+  const reflector = new Reflector();
+  return {
+    canActivate(context: ExecutionContext): boolean {
+      const req = context.switchToHttp().getRequest<
+        Request & { user: { sub: string; roles: string[] } }
+      >();
+      const userId = req.headers['x-test-user-id'] as string | undefined;
+      const rolesHeader = req.headers['x-test-roles'] as string | undefined;
 
-    if (!requiredRoles || requiredRoles.length === 0) {
-      return true;
-    }
+      if (userId && rolesHeader) {
+        req.user = { sub: userId, roles: rolesHeader.split(',') };
+      }
 
-    const req = context.switchToHttp().getRequest<
-      Request & { user: { sub: string; roles: string[] } }
-    >();
-    const userId = req.headers['x-test-user-id'] as string | undefined;
-    const rolesHeader = req.headers['x-test-roles'] as string | undefined;
+      const requiredRoles = reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
 
-    if (userId && rolesHeader) {
-      req.user = { sub: userId, roles: rolesHeader.split(',') };
-    }
+      if (!requiredRoles || requiredRoles.length === 0) {
+        return true;
+      }
 
-    const user = req.user;
+      const user = req.user;
 
-    if (!user) {
+      if (!user) {
+        throw new ForbiddenException('Insufficient role');
+      }
+
+      if (user.roles.some((role) => requiredRoles.includes(role))) {
+        return true;
+      }
+
       throw new ForbiddenException('Insufficient role');
-    }
-
-    if (user.roles.some((role) => requiredRoles.includes(role))) {
-      return true;
-    }
-
-    throw new ForbiddenException('Insufficient role');
-  },
-});
+    },
+  };
+};
 
 describe('Trade lifecycle (e2e)', () => {
   let app: INestApplication;
@@ -67,10 +69,43 @@ describe('Trade lifecycle (e2e)', () => {
 
     prisma = moduleRef.get(PrismaService);
 
+    const leftoverTrades = await prisma.trade.findMany({
+      where: { watch: { referenceNumber: 'E2E-REF-001' } },
+      select: { id: true },
+    });
+    const leftoverTradeIds = leftoverTrades.map((trade) => trade.id);
+    if (leftoverTradeIds.length > 0) {
+      await prisma.idempotencyKey.deleteMany({
+        where: { tradeId: { in: leftoverTradeIds } },
+      });
+      await prisma.sellerPayout.deleteMany({
+        where: { tradeId: { in: leftoverTradeIds } },
+      });
+      await prisma.buyerRefund.deleteMany({
+        where: { tradeId: { in: leftoverTradeIds } },
+      });
+      await prisma.trade.deleteMany({
+        where: { id: { in: leftoverTradeIds } },
+      });
+    }
+    await prisma.watch.deleteMany({
+      where: { referenceNumber: 'E2E-REF-001' },
+    });
+    await prisma.passport.deleteMany({
+      where: { serialNumber: 'E2E-SN-001' },
+    });
+    await prisma.user.deleteMany({
+      where: {
+        email: {
+          in: ['seller-e2e@test.com', 'buyer-e2e@test.com', 'auth-e2e@test.com'],
+        },
+      },
+    });
+
     const seller = await prisma.user.create({
       data: {
         email: 'seller-e2e@test.com',
-        password: 'password',
+        passwordHash: 'e2e-password-hash',
         firstName: 'Seller',
         lastName: 'Test',
         roles: ['SELLER'],
@@ -81,7 +116,7 @@ describe('Trade lifecycle (e2e)', () => {
     const buyer = await prisma.user.create({
       data: {
         email: 'buyer-e2e@test.com',
-        password: 'password',
+        passwordHash: 'e2e-password-hash',
         firstName: 'Buyer',
         lastName: 'Test',
         roles: ['BUYER'],
@@ -92,7 +127,7 @@ describe('Trade lifecycle (e2e)', () => {
     const authenticator = await prisma.user.create({
       data: {
         email: 'auth-e2e@test.com',
-        password: 'password',
+        passwordHash: 'e2e-password-hash',
         firstName: 'Auth',
         lastName: 'Test',
         roles: ['AUTHENTICATOR'],
@@ -121,7 +156,23 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.trade.deleteMany({ where: { watchId } });
+    const trades = await prisma.trade.findMany({
+      where: { watchId },
+      select: { id: true },
+    });
+    const tradeIds = trades.map((trade) => trade.id);
+    if (tradeIds.length > 0) {
+      await prisma.idempotencyKey.deleteMany({
+        where: { tradeId: { in: tradeIds } },
+      });
+      await prisma.sellerPayout.deleteMany({
+        where: { tradeId: { in: tradeIds } },
+      });
+      await prisma.buyerRefund.deleteMany({
+        where: { tradeId: { in: tradeIds } },
+      });
+      await prisma.trade.deleteMany({ where: { id: { in: tradeIds } } });
+    }
     await prisma.watch.delete({ where: { id: watchId } });
     await prisma.passport.delete({ where: { id: (await prisma.watch.findUnique({ where: { id: watchId } }))?.passportId || '' } }).catch(() => {});
     await prisma.user.deleteMany({
@@ -144,9 +195,11 @@ describe('Trade lifecycle (e2e)', () => {
       seller: { id: sellerId },
       buyer: { id: buyerId },
       grossPrice: 10000,
+      projection: 'BUYER',
     });
-    expect(res.body.commission).toBe(700);
-    expect(res.body.netPayout).toBe(9300);
+    // The buyer projection must not expose the seller's commission/payout.
+    expect(res.body.commission).toBeUndefined();
+    expect(res.body.netPayout).toBeUndefined();
 
     const tradeId = res.body.id;
     (global as any).__tradeId = tradeId;
@@ -189,7 +242,7 @@ describe('Trade lifecycle (e2e)', () => {
 
     expect(res.body.state).toBe('ESCROW_FUNDED');
     expect(res.body.buyerFundedAmount).toBe(10000);
-    expect(res.body.shipmentSlaDeadline).toBeDefined();
+    expect(res.body.shipmentSlaDeadline).toBeUndefined();
   });
 
   it('POST /trades/:id/fund-escrow is idempotent on same key + body', async () => {
@@ -240,7 +293,7 @@ describe('Trade lifecycle (e2e)', () => {
 
     expect(res.body.state).toBe('DELIVERED');
     expect(res.body.deliveredAt).toBeDefined();
-    expect(res.body.disputeDeadline).toBeDefined();
+    expect(res.body.disputeDeadline).toBeUndefined();
   });
 
   it('POST /trades/:id/release moves to RELEASED', async () => {
@@ -266,6 +319,7 @@ describe('Trade lifecycle (e2e)', () => {
     expect(res.body.projection).toBe('SELLER');
     expect(res.body.netPayout).toBe(9300);
     expect(res.body.commission).toBe(700);
+    expect(res.body.shipmentSlaDeadline).toBeDefined();
     expect(res.body.buyerFundedAmount).toBeUndefined();
   });
 
