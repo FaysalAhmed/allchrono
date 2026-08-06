@@ -1,7 +1,7 @@
 -- DB-level invariant guards. These are raw-SQL constraints because Prisma's
 -- schema DSL cannot express CHECK constraints or partial indexes (see also
--- 20260804120000_trading_module for the partial unique index on active trades
--- and 20260804120000_ledger_append_only for the append-only trigger).
+-- 20260804110222_issue9_schema for the partial unique index on active trades
+-- and 20260806120000_passport_ledger_integrity for the append-only trigger).
 -- NOTE: `prisma db push` will drop these; always use `prisma migrate`.
 
 -- Trade state is restricted to the 14 domain states.

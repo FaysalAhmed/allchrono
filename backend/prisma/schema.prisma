@@ -8,23 +8,24 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  firstName String
-  lastName  String
-  roles     Json
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  roles        Json
+  kycStatus    String   @default("PENDING")
   // DB-level CHECK: users_roles_array_check requires roles to be a JSON array
   // (20260805100000_db_invariants_check_constraints).
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  sellerTrades    Trade[]        @relation("SellerTrades")
-  buyerTrades     Trade[]        @relation("BuyerTrades")
-  sellerPayouts   SellerPayout[] @relation("SellerPayouts")
-  buyerRefunds    BuyerRefund[]  @relation("BuyerRefunds")
-  authReports     AuthenticationReport[]
-  watches         Watch[]
+  sellerTrades  Trade[]               @relation("SellerTrades")
+  buyerTrades   Trade[]               @relation("BuyerTrades")
+  sellerPayouts SellerPayout[]        @relation("SellerPayouts")
+  buyerRefunds  BuyerRefund[]         @relation("BuyerRefunds")
+  authReports   AuthenticationReport[]
+  watches       Watch[]
 
   @@map("users")
 }
@@ -71,7 +72,7 @@ model Trade {
   // raw-SQL migrations. NEVER run `prisma db push` (it drops them); always
   // use `prisma migrate`:
   //  - "trades_active_watch_key": partial UNIQUE index on watchId for
-  //    non-terminal states (20260804120000_trading_module) — at most one
+  //    non-terminal states (20260804110222_issue9_schema) — at most one
   //    non-terminal Trade per watch.
   //  - CHECK constraints: trades_state_check (14 domain states),
   //    trades_gross_price_check, trades_commission_check,
@@ -93,17 +94,17 @@ model Trade {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  watchId     String
-  watch       Watch          @relation(fields: [watchId], references: [id])
-  sellerId    String
-  seller      User           @relation("SellerTrades", fields: [sellerId], references: [id])
-  buyerId     String
-  buyer       User           @relation("BuyerTrades", fields: [buyerId], references: [id])
+  watchId  String
+  watch    Watch  @relation(fields: [watchId], references: [id])
+  sellerId String
+  seller   User   @relation("SellerTrades", fields: [sellerId], references: [id])
+  buyerId  String
+  buyer    User   @relation("BuyerTrades", fields: [buyerId], references: [id])
 
-  authReport       AuthenticationReport?
-  idempotencyKeys  IdempotencyKey[]
-  sellerPayout     SellerPayout?
-  buyerRefund      BuyerRefund?
+  authReport      AuthenticationReport?
+  idempotencyKeys IdempotencyKey[]
+  sellerPayout    SellerPayout?
+  buyerRefund     BuyerRefund?
 
   @@index([watchId, state])
   @@map("trades")
@@ -157,8 +158,8 @@ model AuthenticationReport {
   photoHashes Json
   createdAt   DateTime @default(now())
 
-  tradeId String @unique
-  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  tradeId         String @unique
+  trade           Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
   authenticatorId String
   authenticator   User   @relation(fields: [authenticatorId], references: [id])
 
@@ -167,6 +168,7 @@ model AuthenticationReport {
 
 model LedgerEntry {
   id        String   @id @default(uuid())
+  eventId   String   @unique @default(uuid())
   type      String   @db.VarChar(50)
   payload   Json
   prevHash  String
@@ -175,14 +177,16 @@ model LedgerEntry {
   createdAt DateTime @default(now())
 
   passportId String
-  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Restrict)
 
   // Append-only: a BEFORE UPDATE OR DELETE trigger
-  // (trg_ledger_entries_append_only, 20260804120000_ledger_append_only)
+  // (trg_ledger_entries_append_only, 20260806120000_passport_ledger_integrity)
   // rejects any mutation at the database level. Only INSERTs are allowed;
   // the hash chain (prevHash -> thisHash) is verified on read by the
   // passport module and returns verified=false on mismatch.
+  // The unique (passportId, prevHash) index makes a chain fork impossible.
 
+  @@unique([passportId, prevHash])
   @@index([passportId])
   @@map("ledger_entries")
 }

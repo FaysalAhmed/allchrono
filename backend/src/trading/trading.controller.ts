@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { TradingService } from './trading.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { DisputeDto } from './dto/dispute.dto';
 import { Roles } from '../identity/decorators/roles.decorator';
@@ -47,16 +46,6 @@ export class TradingController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.tradingService.submitForAuth(id, req.user);
-  }
-
-  @Post(':id/authentication-verdict')
-  @Roles('AUTHENTICATOR', 'ADMIN')
-  async recordAuthVerdict(
-    @Param('id') id: string,
-    @Body() dto: RecordVerdictDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
-    return this.tradingService.recordAuthVerdict(id, dto, req.user);
   }
 
   @Post(':id/mark-shipped')

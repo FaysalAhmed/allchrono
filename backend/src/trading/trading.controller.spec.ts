@@ -3,7 +3,6 @@ import { TradingController } from './trading.controller';
 import { TradingService } from './trading.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
-import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { DisputeDto } from './dto/dispute.dto';
 import {
   AuthenticatedRequest,
@@ -17,7 +16,6 @@ describe('TradingController', () => {
     listForUser: jest.fn(),
     getById: jest.fn(),
     submitForAuth: jest.fn(),
-    recordAuthVerdict: jest.fn(),
     markShipped: jest.fn(),
     markDelivered: jest.fn(),
     dispute: jest.fn(),
@@ -67,24 +65,6 @@ describe('TradingController', () => {
     await controller.submitForAuth('trade-1', { user } as AuthenticatedRequest);
 
     expect(service.submitForAuth).toHaveBeenCalledWith('trade-1', user);
-  });
-
-  it('delegates the authentication verdict to the service', async () => {
-    const dto = { verdict: 'PASS' } as RecordVerdictDto;
-    const user = {
-      sub: 'auth-1',
-      roles: ['AUTHENTICATOR'],
-    } as AuthenticatedUser;
-
-    await controller.recordAuthVerdict('trade-1', dto, {
-      user,
-    } as AuthenticatedRequest);
-
-    expect(service.recordAuthVerdict).toHaveBeenCalledWith(
-      'trade-1',
-      dto,
-      user,
-    );
   });
 
   it('delegates mark-shipped to the service', async () => {

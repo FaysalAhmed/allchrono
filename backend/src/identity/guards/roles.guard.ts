@@ -24,7 +24,7 @@ export class RolesGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
-    const user = request.user;
+    const user = request.user as AuthenticatedUser | undefined;
 
     if (!user) {
       throw new UnauthorizedException('Authentication required');
@@ -42,9 +42,6 @@ export class RolesGuard implements CanActivate {
   private extractRoles(user: AuthenticatedUser): string[] {
     if (Array.isArray(user.roles)) {
       return user.roles;
-    }
-    if (typeof user.role === 'string') {
-      return [user.role];
     }
     return [];
   }

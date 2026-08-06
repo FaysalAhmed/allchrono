@@ -1,10 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 
 const prisma = new PrismaClient();
 
-const SEED_PASSWORD = 'hashed-password-not-for-production';
-const PASSPORT_SIGNER = 'allchrono-signer';
+const SEED_PASSWORD = 'password123';
+const PASSPORT_SIGNER = 'allchrono-passport-v1';
 const GENESIS_PREV_HASH = '0'.repeat(64);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,6 +16,9 @@ function sha256(input) {
 }
 
 function sortKeys(value) {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
   if (Array.isArray(value)) {
     return value.map(sortKeys);
   }
@@ -29,18 +33,8 @@ function sortKeys(value) {
   return value;
 }
 
-function canonicalJson(value) {
-  return JSON.stringify(sortKeys(value));
-}
-
-function buildLedger(entries) {
-  let prevHash = GENESIS_PREV_HASH;
-  return entries.map((entry) => {
-    const thisHash = sha256(canonicalJson(entry));
-    const row = { ...entry, prevHash, thisHash };
-    prevHash = thisHash;
-    return row;
-  });
+function canonicalJson(entry) {
+  return JSON.stringify(sortKeys(entry));
 }
 
 function tradeAmounts(grossPrice) {
@@ -54,34 +48,34 @@ function tradeAmounts(grossPrice) {
 
 const SEED_USERS = [
   {
-    email: 'seller@allchrono.test',
-    firstName: 'Alice',
-    lastName: 'Seller',
+    email: 'seller@allchrono.dev',
+    firstName: 'Amara',
+    lastName: 'Okafor',
     roles: ['SELLER'],
   },
   {
-    email: 'buyer@allchrono.test',
-    firstName: 'Bob',
-    lastName: 'Buyer',
+    email: 'buyer@allchrono.dev',
+    firstName: 'Jonas',
+    lastName: 'Lindqvist',
     roles: ['BUYER'],
   },
   {
-    email: 'auth@allchrono.test',
-    firstName: 'Carol',
-    lastName: 'Authenticator',
+    email: 'authenticator@allchrono.dev',
+    firstName: 'Mina',
+    lastName: 'Haddad',
     roles: ['AUTHENTICATOR'],
   },
 ];
 
 const SEED_WATCHES = [
   {
-    referenceNumber: 'REF-ROLEX-0001',
+    referenceNumber: 'REF-1044',
     brand: 'Rolex',
-    model: 'Submariner Date 126610LN',
-    serialNumber: 'AC-00001',
+    model: 'Submariner Date',
+    serialNumber: 'M882310',
     askingPrice: 12500,
-    condition: 'MINT',
-    photos: ['https://images.allchrono.dev/rolex-submariner-0001.jpg'],
+    condition: 'Excellent',
+    photos: ['https://images.allchrono.dev/rolex-submariner-1044.jpg'],
     trade: {
       state: 'DRAFT',
       trackingNumber: null,
@@ -96,106 +90,146 @@ const SEED_WATCHES = [
       {
         type: 'CREATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 30 * DAY_MS),
         payload: {
           brand: 'Rolex',
-          model: 'Submariner Date 126610LN',
-          serialNumber: 'AC-00001',
+          model: 'Submariner Date',
+          serialNumber: 'M882310',
         },
       },
     ],
   },
   {
-    referenceNumber: 'REF-OMEGA-0002',
+    referenceNumber: 'REF-2091',
     brand: 'Omega',
-    model: 'Speedmaster Professional 310.30.42.50.01.002',
-    serialNumber: 'AC-00002',
-    askingPrice: 7600,
-    condition: 'EXCELLENT',
-    photos: ['https://images.allchrono.dev/omega-speedmaster-0002.jpg'],
+    model: 'Speedmaster Moonwatch',
+    serialNumber: 'S890209',
+    askingPrice: 8200,
+    condition: 'Very good',
+    photos: ['https://images.allchrono.dev/omega-speedmaster-2091.jpg'],
     trade: {
       state: 'SHIPPED',
-      buyerFundedAmount: 7600,
-      trackingNumber: 'TRK-OMEGA-88231',
+      buyerFundedAmount: 8200,
+      trackingNumber: 'TRK-8841-2209',
       shippedAt: new Date(now - 2 * DAY_MS),
-      shipmentSlaDeadline: new Date(now + 2 * DAY_MS),
+      shipmentSlaDeadline: new Date(now + 1 * DAY_MS),
       deliveredAt: null,
       releasedAt: null,
-      disputeDeadline: new Date(now + 14 * DAY_MS),
+      disputeDeadline: new Date(now + 5 * DAY_MS),
       disputeReason: null,
     },
     authReport: {
       verdict: 'PASS',
-      notes: 'Authenticated against factory records',
-      photoHashes: ['sha256:0f3f6b2c'],
+      notes: 'Movement, case, and dial confirmed authentic.',
+      photoHashes: ['a3f0c9b1e5d8472a8b6f'],
     },
     passportEntries: [
       {
         type: 'CREATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 20 * DAY_MS),
         payload: {
           brand: 'Omega',
-          model: 'Speedmaster Professional 310.30.42.50.01.002',
-          serialNumber: 'AC-00002',
+          model: 'Speedmaster Moonwatch',
+          serialNumber: 'S890209',
         },
       },
       {
         type: 'AUTHENTICATED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 5 * DAY_MS),
         payload: {
           verdict: 'PASS',
-          referenceNumber: 'REF-OMEGA-0002',
-        },
-      },
-    ],
-  },
-  {
-    referenceNumber: 'REF-PATEK-0003',
-    brand: 'Patek Philippe',
-    model: 'Nautilus 5711/1A-010',
-    serialNumber: 'AC-00003',
-    askingPrice: 48000,
-    condition: 'VERY_GOOD',
-    photos: ['https://images.allchrono.dev/patek-nautilus-0003.jpg'],
-    trade: {
-      state: 'RELEASED',
-      buyerFundedAmount: 48000,
-      trackingNumber: 'TRK-PATEK-99314',
-      shippedAt: new Date(now - 10 * DAY_MS),
-      shipmentSlaDeadline: new Date(now - 8 * DAY_MS),
-      deliveredAt: new Date(now - 3 * DAY_MS),
-      releasedAt: new Date(now - 2 * DAY_MS),
-      disputeDeadline: new Date(now + 11 * DAY_MS),
-      disputeReason: null,
-    },
-    authReport: {
-      verdict: 'PASS',
-      notes: 'Authenticated against factory records',
-      photoHashes: ['sha256:0f3f6b2c'],
-    },
-    passportEntries: [
-      {
-        type: 'CREATED',
-        signer: PASSPORT_SIGNER,
-        payload: {
-          brand: 'Patek Philippe',
-          model: 'Nautilus 5711/1A-010',
-          serialNumber: 'AC-00003',
-        },
-      },
-      {
-        type: 'AUTHENTICATED',
-        signer: PASSPORT_SIGNER,
-        payload: {
-          verdict: 'PASS',
-          referenceNumber: 'REF-PATEK-0003',
+          examiner: 'authenticator@allchrono.dev',
+          authenticatedAt: new Date(now - 5 * DAY_MS).toISOString(),
         },
       },
       {
         type: 'SERVICED',
         signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 4 * DAY_MS),
         payload: {
-          serviceType: 'Full service',
-          serviceCenter: 'AllChrono Watch Services',
+          service: 'Complete service',
+          result: 'PASS',
+          servicedAt: new Date(now - 4 * DAY_MS).toISOString(),
+        },
+      },
+    ],
+  },
+  {
+    referenceNumber: 'REF-3320',
+    brand: 'Patek Philippe',
+    model: 'Nautilus 5711/1A',
+    serialNumber: 'P661009',
+    askingPrice: 34000,
+    condition: 'Like new',
+    photos: ['https://images.allchrono.dev/patek-nautilus-3320.jpg'],
+    trade: {
+      state: 'RELEASED',
+      buyerFundedAmount: 34000,
+      trackingNumber: 'TRK-5510-8834',
+      shippedAt: new Date(now - 20 * DAY_MS),
+      shipmentSlaDeadline: new Date(now - 18 * DAY_MS),
+      deliveredAt: new Date(now - 14 * DAY_MS),
+      releasedAt: new Date(now - 10 * DAY_MS),
+      disputeDeadline: new Date(now - 9 * DAY_MS),
+      disputeReason: null,
+    },
+    authReport: {
+      verdict: 'PASS',
+      notes: 'Full authenticity verification completed.',
+      photoHashes: ['c81e7d2a9b04f65c3e12', '9d4a71c0b83e2f6a5d90'],
+    },
+    passportEntries: [
+      {
+        type: 'CREATED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 40 * DAY_MS),
+        payload: {
+          brand: 'Patek Philippe',
+          model: 'Nautilus 5711/1A',
+          serialNumber: 'P661009',
+        },
+      },
+      {
+        type: 'AUTHENTICATED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 25 * DAY_MS),
+        payload: {
+          verdict: 'PASS',
+          examiner: 'authenticator@allchrono.dev',
+          authenticatedAt: new Date(now - 25 * DAY_MS).toISOString(),
+        },
+      },
+      {
+        type: 'SERVICED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 22 * DAY_MS),
+        payload: {
+          service: 'Full service',
+          result: 'PASS',
+          servicedAt: new Date(now - 22 * DAY_MS).toISOString(),
+        },
+      },
+      {
+        type: 'RE_AUTHENTICATED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 18 * DAY_MS),
+        payload: {
+          verdict: 'PASS',
+          examiner: 'authenticator@allchrono.dev',
+          reauthenticatedAt: new Date(now - 18 * DAY_MS).toISOString(),
+        },
+      },
+      {
+        type: 'TRANSFERRED',
+        signer: PASSPORT_SIGNER,
+        createdAt: new Date(now - 10 * DAY_MS),
+        payload: {
+          from: 'seller@allchrono.dev',
+          to: 'buyer@allchrono.dev',
+          tradeReleased: true,
+          transferredAt: new Date(now - 10 * DAY_MS).toISOString(),
         },
       },
     ],
@@ -203,6 +237,8 @@ const SEED_WATCHES = [
 ];
 
 async function main() {
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+
   await prisma.$transaction(async (tx) => {
     const users = {};
     for (const user of SEED_USERS) {
@@ -212,20 +248,23 @@ async function main() {
           firstName: user.firstName,
           lastName: user.lastName,
           roles: user.roles,
+          kycStatus: 'VERIFIED',
+          passwordHash,
         },
         create: {
           email: user.email,
-          password: SEED_PASSWORD,
           firstName: user.firstName,
           lastName: user.lastName,
           roles: user.roles,
+          kycStatus: 'VERIFIED',
+          passwordHash,
         },
       });
     }
 
-    const seller = users['seller@allchrono.test'];
-    const buyer = users['buyer@allchrono.test'];
-    const authenticator = users['auth@allchrono.test'];
+    const seller = users['seller@allchrono.dev'];
+    const buyer = users['buyer@allchrono.dev'];
+    const authenticator = users['authenticator@allchrono.dev'];
 
     for (const spec of SEED_WATCHES) {
       const passport = await tx.passport.upsert({
@@ -278,19 +317,14 @@ async function main() {
         buyerId: buyer.id,
       };
 
-      const existingTrade = await tx.trade.findFirst({
-        where: { watchId: watch.id },
-      });
-      const trade = existingTrade
-        ? await tx.trade.update({
-            where: { id: existingTrade.id },
-            data: tradeData,
-          })
+      const trade = await tx.trade.findFirst({ where: { watchId: watch.id } });
+      const savedTrade = trade
+        ? await tx.trade.update({ where: { id: trade.id }, data: tradeData })
         : await tx.trade.create({ data: tradeData });
 
       if (spec.authReport) {
         await tx.authenticationReport.upsert({
-          where: { tradeId: trade.id },
+          where: { tradeId: savedTrade.id },
           update: {
             verdict: spec.authReport.verdict,
             notes: spec.authReport.notes,
@@ -298,7 +332,7 @@ async function main() {
             authenticatorId: authenticator.id,
           },
           create: {
-            tradeId: trade.id,
+            tradeId: savedTrade.id,
             verdict: spec.authReport.verdict,
             notes: spec.authReport.notes,
             photoHashes: spec.authReport.photoHashes,
@@ -307,14 +341,36 @@ async function main() {
         });
       }
 
-      const entries = buildLedger(spec.passportEntries);
-      const entryCount = await tx.ledgerEntry.count({
+      const existingEntries = await tx.ledgerEntry.findMany({
         where: { passportId: passport.id },
       });
-      if (entryCount === 0) {
-        await tx.ledgerEntry.createMany({
-          data: entries.map((entry) => ({ ...entry, passportId: passport.id })),
+      const existingByEventId = new Map(
+        existingEntries.map((entry) => [entry.eventId, entry]),
+      );
+      const prevHashes = new Set(existingEntries.map((entry) => entry.prevHash));
+      const tail = existingEntries.find(
+        (entry) => !prevHashes.has(entry.thisHash),
+      );
+      let prevHash = tail ? tail.thisHash : GENESIS_PREV_HASH;
+
+      for (const entry of spec.passportEntries) {
+        const eventId = `seed:${passport.id}:${entry.type}:${entry.createdAt.getTime()}`;
+        const existing = existingByEventId.get(eventId);
+        if (existing) {
+          prevHash = existing.thisHash;
+          continue;
+        }
+        const content = {
+          type: entry.type,
+          payload: entry.payload,
+          signer: entry.signer,
+          createdAt: entry.createdAt,
+        };
+        const thisHash = sha256(canonicalJson(content));
+        await tx.ledgerEntry.create({
+          data: { ...content, eventId, prevHash, thisHash, passportId: passport.id },
         });
+        prevHash = thisHash;
       }
     }
   });
@@ -322,9 +378,7 @@ async function main() {
 
 main()
   .then(async () => {
-    console.log(
-      'Seed completed: 1 seller, 1 buyer, 1 authenticator, 3 watches.',
-    );
+    console.log('Seed completed: 1 seller, 1 buyer, 1 authenticator, 3 watches.');
     await prisma.$disconnect();
   })
   .catch(async (error) => {
