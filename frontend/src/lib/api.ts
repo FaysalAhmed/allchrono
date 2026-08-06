@@ -131,8 +131,16 @@ export class ApiError extends Error {
   }
 }
 
+// Server-side fetches (RSC) use API_URL, which compose sets to the backend
+// container hostname (http://backend:3001). Client-side fetches use the
+// NEXT_PUBLIC_API_URL value baked into the bundle at build time
+// (http://localhost:3001 via the host-published port).
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+  typeof window === 'undefined'
+    ? process.env.API_URL ??
+      process.env.NEXT_PUBLIC_API_URL ??
+      'http://localhost:3001'
+    : process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 let authToken: string | null = null;
 

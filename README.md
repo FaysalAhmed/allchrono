@@ -50,9 +50,12 @@ docker compose exec backend npm run test
 ```
 
 ### 2. Backend Integration / E2E Tests
-Runs Supertest integration suites verifying state transitions, authentication verdicts, and idempotency guarantees against a running database:
+Runs Supertest integration suites verifying state transitions, authentication verdicts, and idempotency guarantees against a running database. They run against a dedicated `allchrono_e2e` database so the seeded demo data is never disturbed:
+
 ```bash
-docker compose exec backend npm run test:e2e
+docker compose exec postgres psql -U allchrono -c "CREATE DATABASE allchrono_e2e;"   # first time only
+docker compose exec -e DATABASE_URL=postgresql://allchrono:allchrono@postgres:5432/allchrono_e2e backend npx prisma migrate deploy
+docker compose exec -e DATABASE_URL=postgresql://allchrono:allchrono@postgres:5432/allchrono_e2e backend npm run test:e2e
 ```
 
 ### 3. Frontend Component Tests
@@ -65,11 +68,11 @@ docker compose exec frontend npm test
 
 ## 🏛️ Top 3 Architectural Design Decisions
 
-Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`](file:///home/faysal/projects/allchrono/allchrono-dev2/allchrono/docs/adr/):
+Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`](docs/adr/):
 
-1. **Prisma ORM over TypeORM** ([ADR 001](file:///home/faysal/projects/allchrono/allchrono-dev2/allchrono/docs/adr/001-orm-choice.md)): Selected Prisma for strict type-safety, auto-generated TypeScript client, clean declarative schema migrations, and reliable PostgreSQL transaction support.
-2. **Synchronous Domain Aggregate State Machine** ([ADR 002](file:///home/faysal/projects/allchrono/allchrono-dev2/allchrono/docs/adr/002-event-driven-state-transitions.md)): Enforces all trade lifecycle transitions and invariant checks inside the `Trade` aggregate root synchronously within single DB transactions to guarantee zero invalid states.
-3. **Append-Only Passport Ledger in PostgreSQL** ([ADR 003](file:///home/faysal/projects/allchrono/allchrono-dev2/allchrono/docs/adr/003-passport-hash-chain-in-postgres.md)): Implements the watch Passport as an append-only Postgres hash chain signed with an ECDS/SHA-256 keypair and guarded by a database trigger preventing `UPDATE` or `DELETE` operations.
+1. **Prisma ORM over TypeORM** ([ADR 001](docs/adr/001-orm-choice.md)): Selected Prisma for strict type-safety, auto-generated TypeScript client, clean declarative schema migrations, and reliable PostgreSQL transaction support.
+2. **Synchronous Domain Aggregate State Machine** ([ADR 002](docs/adr/002-event-driven-state-transitions.md)): Enforces all trade lifecycle transitions and invariant checks inside the `Trade` aggregate root synchronously within single DB transactions to guarantee zero invalid states.
+3. **Append-Only Passport Ledger in PostgreSQL** ([ADR 003](docs/adr/003-passport-hash-chain-in-postgres.md)): Implements the watch Passport as an append-only Postgres SHA-256 hash chain (signer identity derived from a static keypair) guarded by a database trigger preventing `UPDATE` or `DELETE` operations.
 
 ---
 
@@ -82,5 +85,5 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 ---
 
 ## 📄 Documentation Links
-* [Architecture Decision Records (`docs/adr/`)](file:///home/faysal/projects/allchrono/allchrono-dev2/allchrono/docs/adr/)
-* [System Walkthrough (`docs/walkthrough.md`)](file:///home/faysal/projects/allchrono/allchrono-dev2/allchrono/docs/walkthrough.md)
+* [Architecture Decision Records (`docs/adr/`)](docs/adr/)
+* [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
