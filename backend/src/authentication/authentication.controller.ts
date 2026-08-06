@@ -1,0 +1,29 @@
+import {
+  Body,
+  Controller,
+  Param,
+  Post,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
+import { TradingService } from '../trading/trading.service';
+import { RecordVerdictDto } from '../trading/dto/record-verdict.dto';
+import { Roles } from '../trading/decorators/roles.decorator';
+import { RolesGuard } from '../trading/guards/roles.guard';
+import { AuthenticatedRequest } from '../trading/types/auth-user';
+
+@Controller('trades')
+@UseGuards(RolesGuard)
+export class AuthenticationController {
+  constructor(private readonly tradingService: TradingService) {}
+
+  @Post(':id/authentication-verdict')
+  @Roles('AUTHENTICATOR', 'ADMIN')
+  async recordAuthVerdict(
+    @Param('id') id: string,
+    @Body() dto: RecordVerdictDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.tradingService.recordAuthVerdict(id, dto, req.user);
+  }
+}
