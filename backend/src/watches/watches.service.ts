@@ -1,0 +1,205 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateWatchDto } from './dto/create-watch.dto';
+import { ListWatchesQueryDto } from './dto/list-watches-query.dto';
+import { WatchStatus } from './enums/watch-status.enum';
+import { TradeState } from '../trading/enums/trade-state.enum';
+import { TERMINAL_TRADE_STATES } from '../trading/domain/trade-state-machine';
+import { AuthenticatedUser } from '../identity/types/auth-user';
+
+const WATCH_DETAILS_INCLUDE = {
+  passport: true,
+  seller: { select: { id: true, firstName: true, lastName: true } },
+  trades: { select: { id: true, state: true } },
+};
+
+type WatchWithDetails = Prisma.WatchGetPayload<{
+  include: typeof WATCH_DETAILS_INCLUDE;
+}>;
+
+@Injectable()
+export class WatchesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(dto: CreateWatchDto, user?: AuthenticatedUser) {
+    const sellerId = user?.sub ?? user?.id;
+    if (!sellerId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+
+    await this.ensureUnique(dto.referenceNumber, dto.serialNumber);
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const passport = await tx.passport.create({
+          data: { serialNumber: dto.serialNumber },
+        });
+
+        return tx.watch.create({
+          data: {
+            referenceNumber: dto.referenceNumber,
+            brand: dto.brand,
+            model: dto.model,
+            askingPrice: dto.askingPrice,
+            condition: dto.condition,
+            photos: dto.photos,
+            serialNumber: dto.serialNumber,
+            sellerId,
+            passportId: passport.id,
+          },
+        });
+      });
+    } catch (error) {
+      if (this.isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          'A watch with this reference number or serial number already exists',
+        );
+      }
+      throw error;
+    }
+
+    return this.findOneByReference(dto.referenceNumber);
+  }
+
+  async list(query: ListWatchesQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 12;
+
+    const watches = await this.prisma.watch.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: WATCH_DETAILS_INCLUDE,
+    });
+
+    let result = watches.map((watch) => this.formatWatch(watch));
+
+    if (query.status) {
+      result = result.filter((watch) => watch.status === query.status);
+    }
+
+    const total = result.length;
+    const totalPages = Math.ceil(total / limit) || 1;
+    const start = (page - 1) * limit;
+
+    return {
+      data: result.slice(start, start + limit),
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: start + limit < total,
+        hasPrev: page > 1,
+      },
+    };
+  }
+
+  async findOne(id: string) {
+    const watch = await this.prisma.watch.findUnique({
+      where: { id },
+      include: WATCH_DETAILS_INCLUDE,
+    });
+
+    if (!watch) {
+      throw new NotFoundException('Watch not found');
+    }
+
+    return this.formatWatch(watch);
+  }
+
+  async getAvailability(id: string) {
+    const watch = await this.prisma.watch.findUnique({
+      where: { id },
+      include: { trades: { select: { state: true } } },
+    });
+
+    if (!watch) {
+      throw new NotFoundException('Watch not found');
+    }
+
+    return this.computeStatus(watch.trades);
+  }
+
+  private async findOneByReference(referenceNumber: string) {
+    const watch = await this.prisma.watch.findUnique({
+      where: { referenceNumber },
+      include: WATCH_DETAILS_INCLUDE,
+    });
+
+    if (!watch) {
+      throw new NotFoundException('Watch not found');
+    }
+
+    return this.formatWatch(watch);
+  }
+
+  private async ensureUnique(referenceNumber: string, serialNumber: string) {
+    const existing = await this.prisma.watch.findFirst({
+      where: { OR: [{ referenceNumber }, { serialNumber }] },
+      select: { id: true },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        'A watch with this reference number or serial number already exists',
+      );
+    }
+  }
+
+  private computeStatus(trades: { state: string }[]): {
+    status: WatchStatus;
+    available: boolean;
+  } {
+    if (
+      trades.some(
+        (trade) => !TERMINAL_TRADE_STATES.has(trade.state as TradeState),
+      )
+    ) {
+      return { status: WatchStatus.IN_TRADE, available: false };
+    }
+
+    if (trades.some((trade) => trade.state === 'RELEASED')) {
+      return { status: WatchStatus.SOLD, available: false };
+    }
+
+    return { status: WatchStatus.AVAILABLE, available: true };
+  }
+
+  private formatWatch(watch: WatchWithDetails) {
+    const { status, available } = this.computeStatus(watch.trades ?? []);
+
+    return {
+      id: watch.id,
+      referenceNumber: watch.referenceNumber,
+      brand: watch.brand,
+      model: watch.model,
+      askingPrice: Number(watch.askingPrice),
+      condition: watch.condition,
+      photos: watch.photos,
+      serialNumber: watch.serialNumber,
+      createdAt: watch.createdAt,
+      updatedAt: watch.updatedAt,
+      seller: watch.seller,
+      passport: watch.passport
+        ? {
+            id: watch.passport.id,
+            serialNumber: watch.passport.serialNumber,
+          }
+        : null,
+      status,
+      available,
+    };
+  }
+
+  private isUniqueConstraintError(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    );
+  }
+}
