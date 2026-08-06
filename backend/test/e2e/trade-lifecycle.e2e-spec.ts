@@ -58,7 +58,11 @@ describe('Trade lifecycle (e2e)', () => {
     await prisma.user.deleteMany({
       where: {
         email: {
-          in: ['seller-e2e@test.com', 'buyer-e2e@test.com', 'auth-e2e@test.com'],
+          in: [
+            'seller-e2e@test.com',
+            'buyer-e2e@test.com',
+            'auth-e2e@test.com',
+          ],
         },
       },
     });
@@ -143,9 +147,25 @@ describe('Trade lifecycle (e2e)', () => {
       await prisma.trade.deleteMany({ where: { id: { in: tradeIds } } });
     }
     await prisma.watch.delete({ where: { id: watchId } });
-    await prisma.passport.delete({ where: { id: (await prisma.watch.findUnique({ where: { id: watchId } }))?.passportId || '' } }).catch(() => {});
+    await prisma.passport
+      .delete({
+        where: {
+          id:
+            (await prisma.watch.findUnique({ where: { id: watchId } }))
+              ?.passportId || '',
+        },
+      })
+      .catch(() => {});
     await prisma.user.deleteMany({
-      where: { email: { in: ['seller-e2e@test.com', 'buyer-e2e@test.com', 'auth-e2e@test.com'] } },
+      where: {
+        email: {
+          in: [
+            'seller-e2e@test.com',
+            'buyer-e2e@test.com',
+            'auth-e2e@test.com',
+          ],
+        },
+      },
     });
     await app.close();
   });

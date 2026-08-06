@@ -5,33 +5,21 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { DisputeDto } from './dto/dispute.dto';
-import { AuthVerdict } from './enums/auth-verdict.enum';
 import { TradeState } from './enums/trade-state.enum';
-import {
-  TERMINAL_TRADE_STATES,
-  TradeStateMachine,
-} from './domain/trade-state-machine';
-import { computeCommission, computeNetPayout } from './domain/commission';
+import { TERMINAL_TRADE_STATES } from './domain/trade-state-machine';
+import { Money } from './domain/money';
 import {
   formatTradeProjection,
   TRADE_INCLUDE,
   TradeWithRelations,
 } from './domain/trade-projection';
+import { Trade } from './domain/trade';
 import { AuthenticatedUser } from '../identity/types/auth-user';
-
-const DISPUTE_WINDOW_DAYS = 14;
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
 
 @Injectable()
 export class TradingService {
@@ -64,22 +52,24 @@ export class TradingService {
       throw new ConflictException('Watch already has an active trade');
     }
 
-    const grossPrice = Number(watch.askingPrice);
+    const grossPrice = Money.of(Number(watch.askingPrice));
+    const commission = grossPrice.times(0.07);
+    const netPayout = grossPrice.minus(commission);
 
-    const trade = await this.prisma.trade.create({
+    const created = await this.prisma.trade.create({
       data: {
         watchId: dto.watchId,
         sellerId: watch.sellerId,
         buyerId,
         state: TradeState.DRAFT,
-        grossPrice,
-        commission: computeCommission(grossPrice),
-        netPayout: computeNetPayout(grossPrice),
+        grossPrice: grossPrice.getAmount(),
+        commission: commission.getAmount(),
+        netPayout: netPayout.getAmount(),
       },
       include: TRADE_INCLUDE,
     });
 
-    return formatTradeProjection(trade, this.userId(user));
+    return formatTradeProjection(created, this.userId(user));
   }
 
   async listForUser(user: AuthenticatedUser) {
@@ -110,11 +100,15 @@ export class TradingService {
   async submitForAuth(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertSeller(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.PENDING_AUTH,
-    );
-    return this.transitionAndFormat(trade, TradeState.PENDING_AUTH);
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.submitForAuth();
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: { state: aggregate.getState() },
+      include: TRADE_INCLUDE,
+    });
+    return formatTradeProjection(updated, this.userId(user));
   }
 
   async recordAuthVerdict(
@@ -128,8 +122,8 @@ export class TradingService {
     }
 
     const trade = await this.getTrade(tradeId);
-    const to = this.stateForVerdict(dto.verdict);
-    TradeStateMachine.assertTransition(trade.state as TradeState, to);
+    const aggregate = this.tradeFromRecord(trade);
+    const to = aggregate.recordAuthVerdict(dto.verdict);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.authenticationReport.create({
@@ -159,66 +153,93 @@ export class TradingService {
   ) {
     const trade = await this.getTrade(tradeId);
     this.assertSeller(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.SHIPPED,
-    );
-    return this.transitionAndFormat(trade, TradeState.SHIPPED, {
-      trackingNumber: dto.trackingNumber,
-      shippedAt: new Date(),
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.markShipped(dto.trackingNumber);
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: {
+        state: aggregate.getState(),
+        trackingNumber: aggregate.getTrackingNumber(),
+        shippedAt: aggregate.getShippedAt(),
+      },
+      include: TRADE_INCLUDE,
     });
+    return formatTradeProjection(updated, this.userId(user));
   }
 
   async markDelivered(tradeId: string) {
     const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.DELIVERED,
-    );
-    return this.transitionAndFormat(trade, TradeState.DELIVERED, {
-      deliveredAt: new Date(),
-      disputeDeadline: addDays(new Date(), DISPUTE_WINDOW_DAYS),
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.markDelivered();
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: {
+        state: aggregate.getState(),
+        deliveredAt: aggregate.getDeliveredAt(),
+        disputeDeadline: aggregate.getDisputeDeadline(),
+      },
+      include: TRADE_INCLUDE,
     });
+    return formatTradeProjection(updated);
   }
 
   async dispute(tradeId: string, dto: DisputeDto, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertBuyer(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.DISPUTED,
-    );
-    return this.transitionAndFormat(trade, TradeState.DISPUTED, {
-      disputeReason: dto.reason,
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.dispute(dto.reason);
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: {
+        state: aggregate.getState(),
+        disputeReason: aggregate.getDisputeReason(),
+      },
+      include: TRADE_INCLUDE,
     });
+    return formatTradeProjection(updated, this.userId(user));
   }
 
   async cancel(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertSeller(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.CANCELLED,
-    );
-    return this.transitionAndFormat(trade, TradeState.CANCELLED);
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.cancel();
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: { state: aggregate.getState() },
+      include: TRADE_INCLUDE,
+    });
+    return formatTradeProjection(updated, this.userId(user));
   }
 
   async expire(tradeId: string) {
     const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.EXPIRED,
-    );
-    return this.transitionAndFormat(trade, TradeState.EXPIRED);
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.expire();
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: { state: aggregate.getState() },
+      include: TRADE_INCLUDE,
+    });
+    return formatTradeProjection(updated);
   }
 
   async lostInTransit(tradeId: string) {
     const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.LOST_IN_TRANSIT,
-    );
-    return this.transitionAndFormat(trade, TradeState.LOST_IN_TRANSIT);
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.lostInTransit();
+
+    const updated = await this.prisma.trade.update({
+      where: { id: trade.id },
+      data: { state: aggregate.getState() },
+      include: TRADE_INCLUDE,
+    });
+    return formatTradeProjection(updated);
   }
 
   private async getTrade(tradeId: string): Promise<TradeWithRelations> {
@@ -234,23 +255,27 @@ export class TradingService {
     return trade;
   }
 
-  private async transitionAndFormat(
-    trade: TradeWithRelations,
-    to: TradeState,
-    data: Prisma.TradeUncheckedUpdateInput = {},
-  ) {
-    const updated = await this.prisma.trade.update({
-      where: { id: trade.id },
-      data: { ...data, state: to },
-      include: TRADE_INCLUDE,
+  private tradeFromRecord(record: TradeWithRelations): Trade {
+    return Trade.fromRecord({
+      id: record.id,
+      state: record.state as TradeState,
+      sellerId: record.sellerId,
+      buyerId: record.buyerId,
+      watchId: record.watchId,
+      grossPrice: Number(record.grossPrice),
+      commission: Number(record.commission),
+      netPayout: Number(record.netPayout),
+      buyerFundedAmount: record.buyerFundedAmount
+        ? Number(record.buyerFundedAmount)
+        : null,
+      trackingNumber: record.trackingNumber,
+      disputeReason: record.disputeReason,
+      shipmentSlaDeadline: record.shipmentSlaDeadline,
+      disputeDeadline: record.disputeDeadline,
+      shippedAt: record.shippedAt,
+      deliveredAt: record.deliveredAt,
+      releasedAt: record.releasedAt,
     });
-    return formatTradeProjection(updated);
-  }
-
-  private stateForVerdict(verdict: AuthVerdict): TradeState {
-    return verdict === AuthVerdict.PASS
-      ? TradeState.AUTH_PASSED
-      : TradeState.AUTH_FAILED;
   }
 
   private isNonTerminal(state: string): boolean {

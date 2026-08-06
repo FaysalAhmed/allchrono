@@ -9,29 +9,17 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TradeState } from '../trading/enums/trade-state.enum';
-import { TradeStateMachine } from '../trading/domain/trade-state-machine';
 import {
   formatTradeProjection,
   TRADE_INCLUDE,
   TradeWithRelations,
 } from '../trading/domain/trade-projection';
+import { addDays, isUniqueViolation } from '../trading/domain/utils';
+import { Trade } from '../trading/domain/trade';
 import { AuthenticatedUser } from '../identity/types/auth-user';
 import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { canonicalHash, toJsonSafe } from './idempotency.util';
-import { IDEMPOTENCY_KEY_TTL_DAYS, SHIPMENT_SLA_DAYS } from './constants';
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002'
-  );
-}
+import { IDEMPOTENCY_KEY_TTL_DAYS } from './constants';
 
 @Injectable()
 export class EscrowService {
@@ -63,25 +51,18 @@ export class EscrowService {
 
     const trade = await this.getTrade(tradeId);
     this.assertBuyer(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.ESCROW_FUNDED,
-    );
-
-    if (!new Prisma.Decimal(dto.amount).equals(trade.grossPrice)) {
-      throw new BadRequestException(
-        'Escrow amount must match the trade gross price',
-      );
-    }
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.fundEscrow(Number(dto.amount));
 
     try {
       return await this.prisma.$transaction(async (tx) => {
         const result = await tx.trade.updateMany({
           where: { id: tradeId, state: TradeState.AUTH_PASSED },
           data: {
-            state: TradeState.ESCROW_FUNDED,
-            buyerFundedAmount: dto.amount,
-            shipmentSlaDeadline: addDays(new Date(), SHIPMENT_SLA_DAYS),
+            state: aggregate.getState(),
+            buyerFundedAmount:
+              aggregate.getBuyerFundedAmount()?.getAmount() ?? null,
+            shipmentSlaDeadline: aggregate.getShipmentSlaDeadline(),
           },
         });
 
@@ -130,15 +111,8 @@ export class EscrowService {
       return formatTradeProjection(trade, this.userId(user));
     }
 
-    if (trade.buyerFundedAmount == null) {
-      throw new ConflictException(
-        'Funds can only be released to the seller from an escrow-funded trade',
-      );
-    }
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.RELEASED,
-    );
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.release();
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.trade.updateMany({
@@ -146,7 +120,10 @@ export class EscrowService {
           id: tradeId,
           state: { in: [TradeState.DELIVERED, TradeState.DISPUTED] },
         },
-        data: { state: TradeState.RELEASED, releasedAt: new Date() },
+        data: {
+          state: aggregate.getState(),
+          releasedAt: aggregate.getReleasedAt(),
+        },
       });
 
       if (result.count === 0) {
@@ -179,14 +156,14 @@ export class EscrowService {
     if (trade.state === TradeState.REFUNDED_PRE_SHIP) {
       return formatTradeProjection(trade, this.userId(user));
     }
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.REFUNDED_PRE_SHIP,
-    );
+
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.refundPreShip();
+
     return this.transitionWithRefund(
       trade,
       TradeState.ESCROW_FUNDED,
-      TradeState.REFUNDED_PRE_SHIP,
+      aggregate.getState(),
       user,
     );
   }
@@ -198,14 +175,14 @@ export class EscrowService {
     if (trade.state === TradeState.REFUNDED_POST_DELIVERY) {
       return formatTradeProjection(trade, this.userId(user));
     }
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.REFUNDED_POST_DELIVERY,
-    );
+
+    const aggregate = this.tradeFromRecord(trade);
+    aggregate.refundPostDelivery();
+
     return this.transitionWithRefund(
       trade,
       TradeState.DISPUTED,
-      TradeState.REFUNDED_POST_DELIVERY,
+      aggregate.getState(),
       user,
     );
   }
@@ -235,10 +212,33 @@ export class EscrowService {
     return trade;
   }
 
+  private tradeFromRecord(record: TradeWithRelations): Trade {
+    return Trade.fromRecord({
+      id: record.id,
+      state: record.state as TradeState,
+      sellerId: record.sellerId,
+      buyerId: record.buyerId,
+      watchId: record.watchId,
+      grossPrice: Number(record.grossPrice),
+      commission: Number(record.commission),
+      netPayout: Number(record.netPayout),
+      buyerFundedAmount: record.buyerFundedAmount
+        ? Number(record.buyerFundedAmount)
+        : null,
+      trackingNumber: record.trackingNumber,
+      disputeReason: record.disputeReason,
+      shipmentSlaDeadline: record.shipmentSlaDeadline,
+      disputeDeadline: record.disputeDeadline,
+      shippedAt: record.shippedAt,
+      deliveredAt: record.deliveredAt,
+      releasedAt: record.releasedAt,
+    });
+  }
+
   private async transitionWithRefund(
     trade: TradeWithRelations,
     from: TradeState,
-    to: TradeState,
+    newState: TradeState,
     user: AuthenticatedUser,
   ) {
     const refundAmount = trade.buyerFundedAmount;
@@ -251,7 +251,7 @@ export class EscrowService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.trade.updateMany({
         where: { id: trade.id, state: from },
-        data: { state: to },
+        data: { state: newState },
       });
 
       if (result.count === 0) {

@@ -9,17 +9,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateWatchDto } from './dto/create-watch.dto';
 import { ListWatchesQueryDto } from './dto/list-watches-query.dto';
 import { WatchStatus } from './enums/watch-status.enum';
+import { TradeState } from '../trading/enums/trade-state.enum';
+import { TERMINAL_TRADE_STATES } from '../trading/domain/trade-state-machine';
 import { AuthenticatedUser } from '../identity/types/auth-user';
-
-const TERMINAL_TRADE_STATES = [
-  'RELEASED',
-  'REFUNDED_PRE_SHIP',
-  'REFUNDED_POST_DELIVERY',
-  'EXPIRED',
-  'CANCELLED',
-  'LOST_IN_TRANSIT',
-  'AUTH_FAILED',
-];
 
 const WATCH_DETAILS_INCLUDE = {
   passport: true,
@@ -163,7 +155,11 @@ export class WatchesService {
     status: WatchStatus;
     available: boolean;
   } {
-    if (trades.some((trade) => !TERMINAL_TRADE_STATES.includes(trade.state))) {
+    if (
+      trades.some(
+        (trade) => !TERMINAL_TRADE_STATES.has(trade.state as TradeState),
+      )
+    ) {
       return { status: WatchStatus.IN_TRADE, available: false };
     }
 
