@@ -1,3 +1,25 @@
+/**
+ * Passport signer — SHA-256 hash chain for the append-only ledger.
+ *
+ * Why SHA-256 over canonical JSON:
+ *
+ * - **Deterministic hashing.** Object keys are sorted alphabetically before
+ *   serialization, and `Date` values are normalized to ISO strings. This
+ *   ensures that two entries with identical semantic content always produce
+ *   the same hash regardless of insertion order or serialization quirks.
+ * - **Tamper evidence.** Any change to a payload, signer identity, or
+ *   timestamp changes the canonical JSON, which changes the hash. Because
+ *   each entry stores the previous entry's hash (`prevHash`), modifying any
+ *   row breaks the chain for every subsequent row.
+ * - **No external signing required.** We hash the content but do not encrypt
+ *   or sign with a private key per entry. The static keypair from the env
+ *   (`PASSPORT_SIGNER_PRIVATE_KEY`) is used only to derive a stable signer
+ *   ID, not to produce per-entry signatures. This keeps the ledger simple
+ *   while still providing chain integrity.
+ *
+ * The genesis entry's `prevHash` is 64 zero characters, making the chain
+ * origin unambiguous.
+ */
 import { Injectable } from '@nestjs/common';
 import { createHash, createPrivateKey, createPublicKey } from 'crypto';
 

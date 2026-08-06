@@ -1,3 +1,26 @@
+/**
+ * Trade state machine — synchronous guard layer.
+ *
+ * Why a static class with an explicit transition map instead of an external
+ * state-machine library or async event chain:
+ *
+ * 1. **Single source of truth.** ALLOWED_TRANSITIONS is the only place that
+ *    declares which moves are legal. Every state change in {@link Trade} calls
+ *    `assertTransition` before mutating, so the aggregate can never enter an
+ *    invalid state regardless of which controller or service triggers it.
+ * 2. **Transactional integrity.** State transitions run inside Prisma
+ *    transactions ($transaction in escrow/release, single-query updates
+ *    elsewhere). An async event bus would introduce eventual consistency and
+ *    make it harder to enforce the hard invariants atomically.
+ * 3. **Debuggability.** A synchronous throw on invalid transition is easy to
+ *    trace in logs and tests. There is no outbox, no retry queue, and no
+ *    rehydration logic to reason about.
+ * 4. **No event sourcing.** The Passport ledger already provides an append-only
+ *    audit trail for the watch. Trades do not need a full event store; the
+ *    current state plus the auth report is sufficient.
+ *
+ * @see {@link Trade} for the aggregate methods that delegate to these guards.
+ */
 import { ConflictException } from '@nestjs/common';
 import { TradeState } from '../enums/trade-state.enum';
 

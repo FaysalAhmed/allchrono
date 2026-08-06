@@ -1,3 +1,26 @@
+/**
+ * Trade aggregate root.
+ *
+ * Why synchronous methods instead of async events or a state-machine library:
+ *
+ * - **Invariant safety.** Each method validates the transition guard via
+ *   {@link TradeStateMachine.assertTransition} before mutating state. If the
+ *   guard fails, the aggregate throws and never enters an invalid state.
+ * - **Atomic side-effects.** Methods like `markShipped` and `fundEscrow` set
+ *   multiple fields (state + timestamps + SLA deadlines) in one in-memory
+ *   mutation. The caller then persists the whole record in a single DB
+ *   operation, keeping the write atomic.
+ * - **Simple rollback.** Because mutations are in-memory until the caller
+ *   explicitly saves, a failed Prisma transaction leaves the persisted record
+ *   untouched.
+ * - **No rehydration needed.** We do not use event sourcing, so there is no
+ *   requirement to rebuild the aggregate from a stream of events. `fromRecord`
+ *   hydrates directly from the current DB row.
+ *
+ * The 7% commission and net payout are computed at creation time and stored
+ * as denormalized columns. This avoids floating-point drift on every read
+ * and makes the payout invariant auditable in the database.
+ */
 import { TradeState } from '../enums/trade-state.enum';
 import { TradeStateMachine } from './trade-state-machine';
 import { Money } from './money';
