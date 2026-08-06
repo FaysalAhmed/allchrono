@@ -10,10 +10,11 @@ import { TradingService } from '../trading/trading.service';
 import { RecordVerdictDto } from '../trading/dto/record-verdict.dto';
 import { Roles } from '../identity/decorators/roles.decorator';
 import { RolesGuard } from '../identity/guards/roles.guard';
+import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
-@UseGuards(RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class AuthenticationController {
   constructor(private readonly tradingService: TradingService) {}
 
