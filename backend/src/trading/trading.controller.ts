@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   Post,
   Request,
@@ -10,12 +9,11 @@ import {
 } from '@nestjs/common';
 import { TradingService } from './trading.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { DisputeDto } from './dto/dispute.dto';
-import { Roles } from './decorators/roles.decorator';
-import { RolesGuard } from './guards/roles.guard';
-import { AuthenticatedRequest } from './types/auth-user';
+import { Roles } from '../identity/decorators/roles.decorator';
+import { RolesGuard } from '../identity/guards/roles.guard';
+import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
 @UseGuards(RolesGuard)
@@ -50,17 +48,6 @@ export class TradingController {
     return this.tradingService.submitForAuth(id, req.user);
   }
 
-  @Post(':id/fund-escrow')
-  @Roles('BUYER', 'ADMIN')
-  async fundEscrow(
-    @Param('id') id: string,
-    @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body() dto: FundEscrowDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
-    return this.tradingService.fundEscrow(id, dto, idempotencyKey, req.user);
-  }
-
   @Post(':id/mark-shipped')
   @Roles('SELLER', 'ADMIN')
   async markShipped(
@@ -75,12 +62,6 @@ export class TradingController {
   @Roles('ADMIN')
   async markDelivered(@Param('id') id: string) {
     return this.tradingService.markDelivered(id);
-  }
-
-  @Post(':id/release')
-  @Roles('BUYER', 'ADMIN')
-  async release(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.tradingService.release(id, req.user);
   }
 
   @Post(':id/dispute')

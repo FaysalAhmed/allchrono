@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -9,7 +8,6 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { DisputeDto } from './dto/dispute.dto';
@@ -20,16 +18,14 @@ import {
   TradeStateMachine,
 } from './domain/trade-state-machine';
 import { computeCommission, computeNetPayout } from './domain/commission';
-import { AuthenticatedUser } from './types/auth-user';
 import {
-  TradeProjectionService,
+  formatTradeProjection,
   TRADE_INCLUDE,
   TradeWithRelations,
-} from './trade-projection.service';
-import { EscrowIdempotencyService } from './escrow-idempotency.service';
+} from './domain/trade-projection';
+import { AuthenticatedUser } from '../identity/types/auth-user';
 
 const DISPUTE_WINDOW_DAYS = 14;
-const SHIPMENT_SLA_DAYS = 3;
 
 function addDays(date: Date, days: number): Date {
   const result = new Date(date);
@@ -39,11 +35,7 @@ function addDays(date: Date, days: number): Date {
 
 @Injectable()
 export class TradingService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly projection: TradeProjectionService,
-    private readonly escrowIdempotency: EscrowIdempotencyService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateTradeDto, user: AuthenticatedUser) {
     const buyerId = this.userId(user);
@@ -87,7 +79,7 @@ export class TradingService {
       include: TRADE_INCLUDE,
     });
 
-    return this.projection.formatTrade(trade, user);
+    return formatTradeProjection(trade, this.userId(user));
   }
 
   async listForUser(user: AuthenticatedUser) {
@@ -102,13 +94,17 @@ export class TradingService {
       include: TRADE_INCLUDE,
     });
 
-    return { data: trades.map((trade) => this.projection.formatTrade(trade, user)) };
+    return {
+      data: trades.map((trade) =>
+        formatTradeProjection(trade, this.userId(user)),
+      ),
+    };
   }
 
   async getById(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertParticipant(trade, user);
-    return this.projection.formatTrade(trade, user);
+    return formatTradeProjection(trade, this.userId(user));
   }
 
   async submitForAuth(tradeId: string, user: AuthenticatedUser) {
@@ -153,80 +149,7 @@ export class TradingService {
       });
     });
 
-    return this.projection.formatTrade(updated, user);
-  }
-
-  async fundEscrow(
-    tradeId: string,
-    dto: FundEscrowDto,
-    idempotencyKey: string | undefined,
-    user: AuthenticatedUser,
-  ) {
-    if (!idempotencyKey) {
-      throw new BadRequestException('Idempotency-Key header is required');
-    }
-
-    const trade = await this.getTrade(tradeId);
-    this.assertBuyer(trade, user);
-
-    const requestBodyHash = this.escrowIdempotency.hashRequestBody(dto);
-    const existing = await this.prisma.idempotencyKey.findUnique({
-      where: { idempotencyKey },
-    });
-
-    if (existing) {
-      return this.escrowIdempotency.replayIdempotency(
-        existing,
-        trade.id,
-        requestBodyHash,
-      );
-    }
-
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.ESCROW_FUNDED,
-    );
-
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const updated = await tx.trade.update({
-          where: { id: trade.id },
-          data: {
-            state: TradeState.ESCROW_FUNDED,
-            buyerFundedAmount: dto.amount,
-            shipmentSlaDeadline: addDays(new Date(), SHIPMENT_SLA_DAYS),
-          },
-          include: TRADE_INCLUDE,
-        });
-
-        const response = this.projection.formatTrade(updated, user);
-
-        await tx.idempotencyKey.create({
-          data: {
-            idempotencyKey,
-            tradeId: trade.id,
-            requestBodyHash,
-            responseBody: response as unknown as Prisma.InputJsonValue,
-          },
-        });
-
-        return response;
-      });
-    } catch (error) {
-      if (this.escrowIdempotency.isUniqueViolation(error)) {
-        const winner = await this.prisma.idempotencyKey.findUnique({
-          where: { idempotencyKey },
-        });
-        if (winner) {
-          return this.escrowIdempotency.replayIdempotency(
-            winner,
-            trade.id,
-            requestBodyHash,
-          );
-        }
-      }
-      throw error;
-    }
+    return formatTradeProjection(updated, this.userId(user));
   }
 
   async markShipped(
@@ -255,18 +178,6 @@ export class TradingService {
     return this.transitionAndFormat(trade, TradeState.DELIVERED, {
       deliveredAt: new Date(),
       disputeDeadline: addDays(new Date(), DISPUTE_WINDOW_DAYS),
-    });
-  }
-
-  async release(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
-    this.assertBuyer(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.RELEASED,
-    );
-    return this.transitionAndFormat(trade, TradeState.RELEASED, {
-      releasedAt: new Date(),
     });
   }
 
@@ -301,24 +212,6 @@ export class TradingService {
     return this.transitionAndFormat(trade, TradeState.EXPIRED);
   }
 
-  async refundPreShip(tradeId: string) {
-    const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.REFUNDED_PRE_SHIP,
-    );
-    return this.transitionAndFormat(trade, TradeState.REFUNDED_PRE_SHIP);
-  }
-
-  async refundPostDelivery(tradeId: string) {
-    const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.REFUNDED_POST_DELIVERY,
-    );
-    return this.transitionAndFormat(trade, TradeState.REFUNDED_POST_DELIVERY);
-  }
-
   async lostInTransit(tradeId: string) {
     const trade = await this.getTrade(tradeId);
     TradeStateMachine.assertTransition(
@@ -351,7 +244,7 @@ export class TradingService {
       data: { ...data, state: to },
       include: TRADE_INCLUDE,
     });
-    return this.projection.formatTrade(updated);
+    return formatTradeProjection(updated);
   }
 
   private stateForVerdict(verdict: AuthVerdict): TradeState {

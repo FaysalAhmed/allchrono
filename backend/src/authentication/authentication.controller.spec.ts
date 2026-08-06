@@ -5,7 +5,7 @@ import { RecordVerdictDto } from '../trading/dto/record-verdict.dto';
 import {
   AuthenticatedRequest,
   AuthenticatedUser,
-} from '../trading/types/auth-user';
+} from '../identity/types/auth-user';
 
 describe('AuthenticationController', () => {
   let controller: AuthenticationController;

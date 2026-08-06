@@ -11,9 +11,9 @@ import {
 import { WatchesService } from './watches.service';
 import { CreateWatchDto } from './dto/create-watch.dto';
 import { ListWatchesQueryDto } from './dto/list-watches-query.dto';
-import { Roles } from './decorators/roles.decorator';
-import { RolesGuard } from './guards/roles.guard';
-import { AuthenticatedRequest } from './types/auth-user';
+import { Roles } from '../identity/decorators/roles.decorator';
+import { RolesGuard } from '../identity/guards/roles.guard';
+import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('watches')
 @UseGuards(RolesGuard)
