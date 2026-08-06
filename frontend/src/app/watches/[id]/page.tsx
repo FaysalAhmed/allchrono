@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
+import BuyButton from '@/components/BuyButton';
 import { api } from '@/lib/api';
 import type { LedgerEntry } from '@/lib/api';
 
@@ -80,6 +81,8 @@ export default async function WatchDetailPage({
         <p className="text-2xl font-semibold text-slate-900">
           {formatPrice(watch.askingPrice)}
         </p>
+
+        {watch.available && <BuyButton watchId={watch.id} />}
 
         <dl className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-sm">
           <div>

@@ -133,14 +133,18 @@ A watch can be the subject of at most one non-terminal Trade at a time. This is 
 2. A partial index on `trades` for non-terminal states:
 
 ```sql
-CREATE UNIQUE INDEX idx_trades_active_watch
-ON trades(watch_id)
-WHERE state NOT IN ('RELEASED', 'REFUNDED_PRE_SHIP', 'REFUNDED_POST_DELIVERY', 'EXPIRED', 'CANCELLED', 'LOST_IN_TRANSIT', 'AUTH_FAILED');
+CREATE UNIQUE INDEX trades_active_watch_key
+ON trades("watchId")
+WHERE "state" NOT IN ('RELEASED', 'REFUNDED_PRE_SHIP', 'REFUNDED_POST_DELIVERY', 'EXPIRED', 'CANCELLED', 'LOST_IN_TRANSIT', 'AUTH_FAILED');
 ```
+
+Created by the `20260804120000_trading_module` migration. `DISPUTED` is intentionally not excluded: a disputed trade is non-terminal (it resolves to `RELEASED` or `REFUNDED_POST_DELIVERY`), so it still locks the watch.
 
 ### 3.2 Append-Only Ledger
 
 The `ledger_entries` table has no UPDATE or DELETE permissions at the application level. All modifications are INSERT-only.
+
+**Enforcement:** A `BEFORE UPDATE OR DELETE` trigger (`trg_ledger_entries_append_only`, function `prevent_ledger_entries_mutation()`) rejects any UPDATE or DELETE at the database level. Deleting a Passport cascades to its entries (the trigger only blocks direct deletes). This is created by the `20260804120000_ledger_append_only` migration.
 
 ### 3.3 Hash Chain Integrity
 
@@ -149,6 +153,23 @@ Each `ledger_entries` row must satisfy:
 - `this_hash` = SHA-256 of the current entry's canonical JSON form
 
 This is verified on read by the passport module, not enforced at the database level.
+
+### 3.4 Domain and Money CHECK Constraints
+
+The following CHECK constraints are enforced at the database level by the `20260805100000_db_invariants_check_constraints` migration:
+
+| Table | Constraint | Rule |
+|-------|-----------|------|
+| trades | `trades_state_check` | state is one of the 14 domain states |
+| trades | `trades_gross_price_check` | grossPrice > 0 |
+| trades | `trades_commission_check` | commission >= 0 |
+| trades | `trades_net_payout_check` | netPayout = grossPrice - commission |
+| trades | `trades_buyer_funded_amount_check` | buyerFundedAmount is NULL or > 0 |
+| authentication_reports | `authentication_reports_verdict_check` | verdict is PASS, FAIL, or INCONCLUSIVE |
+| users | `users_roles_array_check` | roles is a JSON array |
+| watches | `watches_asking_price_check` | askingPrice > 0 |
+
+**Important:** These constraints, the append-only trigger, and the partial unique index are all created via raw-SQL migrations because the Prisma schema DSL cannot express CHECK constraints or partial indexes. `prisma db push` will drop them; always use `prisma migrate`.
 
 ---
 

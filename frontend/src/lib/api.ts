@@ -91,41 +91,61 @@ export interface AuthUser {
   lastName: string;
   roles: string[];
   kycStatus: string;
+  createdAt?: string;
 }
+
+export type UserProfile = AuthUser;
 
 export interface AuthLoginResponse {
   token: string;
   user: AuthUser;
 }
 
+export type AuthResponse = AuthLoginResponse;
+
 export interface AuthReport {
-  verdict: string | null;
+  verdict: string;
   notes: string | null;
   createdAt: string;
 }
 
-export interface SellerTradeProjection {
+export interface TradeWatch {
+  id: string;
+  referenceNumber: string;
+  brand: string;
+  model: string;
+  serialNumber: string;
+  condition?: string;
+  photos: string[];
+  passportId?: string;
+}
+
+export interface Trade {
   id: string;
   state: TradeState;
-  projection: 'SELLER' | 'BUYER' | null;
+  watch: TradeWatch;
+  seller: { id: string; firstName: string; lastName: string };
+  buyer: { id: string; firstName: string; lastName: string };
   grossPrice: number;
-  commission: number;
-  netPayout: number;
   trackingNumber: string | null;
-  shipmentSlaDeadline: string | null;
-  authReport: AuthReport | null;
+  disputeReason: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  releasedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  watch: {
-    id: string;
-    brand: string;
-    model: string;
-    referenceNumber: string;
-    serialNumber: string;
-    photos: string[];
-    passportId?: string;
-  };
+  authReport: AuthReport | null;
+  projection?: 'SELLER' | 'BUYER';
+  commission?: number;
+  netPayout?: number;
+  shipmentSlaDeadline?: string | null;
+  authVerdict?: string | null;
+  authNotes?: string | null;
+  buyerFundedAmount?: number | null;
+  disputeDeadline?: string | null;
 }
+
+export type SellerTradeProjection = Trade;
 
 export class ApiError extends Error {
   constructor(
@@ -137,10 +157,15 @@ export class ApiError extends Error {
   }
 }
 
+// Server-side fetches (RSC) use API_URL (compose sets it to the backend
+// container hostname http://backend:3001); the browser bundle uses the
+// NEXT_PUBLIC_API_URL value baked in at build time (http://localhost:3001).
 const API_URL =
   typeof window === 'undefined'
     ? (process.env.API_URL ?? 'http://localhost:3001')
     : (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001');
+
+const TOKEN_KEY = 'allchrono.token';
 
 let authToken: string | null = null;
 let authUser: AuthUser | null = null;
@@ -149,9 +174,9 @@ export function setAuthToken(token: string | null) {
   authToken = token;
   if (typeof window !== 'undefined') {
     if (token) {
-      localStorage.setItem('allchrono_token', token);
+      window.localStorage.setItem(TOKEN_KEY, token);
     } else {
-      localStorage.removeItem('allchrono_token');
+      window.localStorage.removeItem(TOKEN_KEY);
     }
   }
 }
@@ -159,7 +184,7 @@ export function setAuthToken(token: string | null) {
 export function getAuthToken(): string | null {
   if (authToken) return authToken;
   if (typeof window !== 'undefined') {
-    return localStorage.getItem('allchrono_token');
+    return window.localStorage.getItem(TOKEN_KEY);
   }
   return null;
 }
@@ -186,6 +211,38 @@ export function getAuthUser(): AuthUser | null {
     }
   }
   return null;
+}
+
+export function storeToken(token: string): void {
+  setAuthToken(token);
+}
+
+export function getStoredToken(): string | null {
+  return getAuthToken();
+}
+
+export function clearStoredToken(): void {
+  setAuthToken(null);
+}
+
+const IDEMPOTENCY_KEY_PREFIX = 'allchrono.idempotency.';
+
+export function getStoredIdempotencyKey(tradeId: string): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  return window.localStorage.getItem(`${IDEMPOTENCY_KEY_PREFIX}${tradeId}`);
+}
+
+export function storeIdempotencyKey(tradeId: string, key: string): void {
+  window.localStorage.setItem(`${IDEMPOTENCY_KEY_PREFIX}${tradeId}`, key);
+}
+
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `key-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 async function request<T>(
@@ -234,6 +291,14 @@ export const api = {
     });
   },
 
+  me(token?: string): Promise<UserProfile> {
+    return request<UserProfile>('/auth/me', { token });
+  },
+
+  getMe(): Promise<UserProfile> {
+    return api.me();
+  },
+
   listWatches(params: WatchListParams = {}): Promise<WatchListResponse> {
     const query = new URLSearchParams();
     if (params.page) query.set('page', String(params.page));
@@ -264,18 +329,19 @@ export const api = {
     );
   },
 
-  getTrade(id: string, token?: string): Promise<SellerTradeProjection> {
-    return request<SellerTradeProjection>(`/trades/${encodeURIComponent(id)}`, {
-      token,
+  getTrade(id: string, token?: string): Promise<Trade> {
+    return request<Trade>(`/trades/${encodeURIComponent(id)}`, { token });
+  },
+
+  createTrade(watchId: string): Promise<Trade> {
+    return request<Trade>('/trades', {
+      method: 'POST',
+      body: JSON.stringify({ watchId }),
     });
   },
 
-  me(token?: string): Promise<AuthUser> {
-    return request<AuthUser>('/auth/me', { token });
-  },
-
-  submitForAuth(tradeId: string, token?: string): Promise<SellerTradeProjection> {
-    return request<SellerTradeProjection>(
+  submitForAuth(tradeId: string, token?: string): Promise<Trade> {
+    return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/submit-for-auth`,
       {
         method: 'POST',
@@ -288,13 +354,45 @@ export const api = {
     tradeId: string,
     trackingNumber: string,
     token?: string,
-  ): Promise<SellerTradeProjection> {
-    return request<SellerTradeProjection>(
+  ): Promise<Trade> {
+    return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/mark-shipped`,
       {
         method: 'POST',
         body: JSON.stringify({ trackingNumber }),
         token,
+      },
+    );
+  },
+
+  fundEscrow(
+    tradeId: string,
+    amount: number,
+    idempotencyKey: string,
+  ): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/fund-escrow`,
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({ amount }),
+      },
+    );
+  },
+
+  release(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/release`,
+      { method: 'POST' },
+    );
+  },
+
+  dispute(tradeId: string, reason: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/dispute`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
       },
     );
   },

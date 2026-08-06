@@ -1,5 +1,6 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { PassportService } from './passport.service';
+import { GetPassportQueryDto } from './dto/get-passport-query.dto';
 import { Public } from '../identity/decorators/public.decorator';
 
 @Controller('passport')
@@ -8,7 +9,10 @@ export class PassportController {
 
   @Public()
   @Get('by-serial/:serial')
-  async getBySerial(@Param('serial') serial: string) {
-    return this.passportService.getBySerial(serial);
+  async getBySerial(
+    @Param('serial') serial: string,
+    @Query() query: GetPassportQueryDto,
+  ) {
+    return this.passportService.getBySerial(serial, query);
   }
 }

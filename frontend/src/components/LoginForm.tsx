@@ -1,23 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, AuthUser, setAuthToken, setAuthUser } from '@/lib/api';
 
 const DEMO_ACCOUNTS: Array<{ label: string; email: string }> = [
-  { label: 'Seller', email: 'seller@allchrono.test' },
-  { label: 'Buyer', email: 'buyer@allchrono.test' },
-  { label: 'Authenticator', email: 'auth@allchrono.test' },
+  { label: 'Seller', email: 'seller@allchrono.dev' },
+  { label: 'Buyer', email: 'buyer@allchrono.dev' },
+  { label: 'Authenticator', email: 'authenticator@allchrono.dev' },
 ];
 
 const DEMO_PASSWORD = 'password123';
 
-export function LoginForm() {
+export default function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const requestedNext = searchParams.get('next');
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +25,7 @@ export function LoginForm() {
     setAuthUser(res.user);
     const roles = Array.isArray(res.user.roles) ? res.user.roles : [];
     const destination = roles.includes('SELLER') ? '/seller' : '/';
-    router.push(requestedNext && roles.includes('SELLER') ? requestedNext : destination);
+    router.push(next ?? destination);
     router.refresh();
   };
 
@@ -78,14 +75,18 @@ export function LoginForm() {
       <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="email"
+              className="block text-xs font-medium text-slate-700"
+            >
               Email
             </label>
             <input
+              id="email"
               type="email"
               autoComplete="username"
               required
-              placeholder="seller@allchrono.test"
+              placeholder="seller@allchrono.dev"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -93,10 +94,14 @@ export function LoginForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="password"
+              className="block text-xs font-medium text-slate-700"
+            >
               Password
             </label>
             <input
+              id="password"
               type="password"
               autoComplete="current-password"
               required
@@ -108,7 +113,7 @@ export function LoginForm() {
           </div>
 
           {error && (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}
             </p>
           )}

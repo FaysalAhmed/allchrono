@@ -8,19 +8,24 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  firstName String
-  lastName  String
-  roles     Json
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  roles        Json
+  kycStatus    String   @default("PENDING")
+  // DB-level CHECK: users_roles_array_check requires roles to be a JSON array
+  // (20260805100000_db_invariants_check_constraints).
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  sellerTrades    Trade[]        @relation("SellerTrades")
-  buyerTrades     Trade[]        @relation("BuyerTrades")
-  authReports     AuthenticationReport[]
-  watches         Watch[]
+  sellerTrades  Trade[]               @relation("SellerTrades")
+  buyerTrades   Trade[]               @relation("BuyerTrades")
+  sellerPayouts SellerPayout[]        @relation("SellerPayouts")
+  buyerRefunds  BuyerRefund[]         @relation("BuyerRefunds")
+  authReports   AuthenticationReport[]
+  watches       Watch[]
 
   @@map("users")
 }
@@ -31,6 +36,8 @@ model Watch {
   brand           String
   model           String
   askingPrice     Decimal  @db.Decimal(12, 2)
+  // DB-level CHECK: watches_asking_price_check requires askingPrice > 0
+  // (20260805100000_db_invariants_check_constraints).
   condition       String
   photos          Json
   serialNumber    String   @unique
@@ -61,6 +68,16 @@ model Passport {
 }
 
 model Trade {
+  // DB-level invariants NOT expressible in the Prisma DSL are enforced by
+  // raw-SQL migrations. NEVER run `prisma db push` (it drops them); always
+  // use `prisma migrate`:
+  //  - "trades_active_watch_key": partial UNIQUE index on watchId for
+  //    non-terminal states (20260804110222_issue9_schema) — at most one
+  //    non-terminal Trade per watch.
+  //  - CHECK constraints: trades_state_check (14 domain states),
+  //    trades_gross_price_check, trades_commission_check,
+  //    trades_net_payout_check (net = gross - commission),
+  //    trades_buyer_funded_amount_check (20260805100000_db_invariants_check_constraints).
   id                    String    @id @default(uuid())
   state                 String    @db.VarChar(50)
   grossPrice            Decimal   @db.Decimal(12, 2)
@@ -74,32 +91,75 @@ model Trade {
   shippedAt             DateTime?
   deliveredAt           DateTime?
   releasedAt            DateTime?
-  idempotencyKey        String?   @unique
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  watchId     String
-  watch       Watch          @relation(fields: [watchId], references: [id])
-  sellerId    String
-  seller      User           @relation("SellerTrades", fields: [sellerId], references: [id])
-  buyerId     String
-  buyer       User           @relation("BuyerTrades", fields: [buyerId], references: [id])
+  watchId  String
+  watch    Watch  @relation(fields: [watchId], references: [id])
+  sellerId String
+  seller   User   @relation("SellerTrades", fields: [sellerId], references: [id])
+  buyerId  String
+  buyer    User   @relation("BuyerTrades", fields: [buyerId], references: [id])
 
-  authReport AuthenticationReport?
+  authReport      AuthenticationReport?
+  idempotencyKeys IdempotencyKey[]
+  sellerPayout    SellerPayout?
+  buyerRefund     BuyerRefund?
 
   @@index([watchId, state])
   @@map("trades")
 }
 
+model IdempotencyKey {
+  id              String   @id @default(uuid())
+  key             String   @unique
+  tradeId         String
+  trade           Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  requestBodyHash String
+  responseBody    Json
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+model SellerPayout {
+  id         String   @id @default(uuid())
+  amount     Decimal  @db.Decimal(12, 2)
+  releasedAt DateTime @default(now())
+
+  tradeId  String @unique
+  trade    Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  sellerId String
+  seller   User   @relation("SellerPayouts", fields: [sellerId], references: [id])
+
+  @@map("seller_payouts")
+}
+
+model BuyerRefund {
+  id         String   @id @default(uuid())
+  amount     Decimal  @db.Decimal(12, 2)
+  refundedAt DateTime @default(now())
+
+  tradeId  String @unique
+  trade    Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  buyerId  String
+  buyer    User   @relation("BuyerRefunds", fields: [buyerId], references: [id])
+
+  @@map("buyer_refunds")
+}
+
 model AuthenticationReport {
   id          String   @id @default(uuid())
+  // DB-level CHECK: authentication_reports_verdict_check restricts verdict to
+  // PASS / FAIL / INCONCLUSIVE (20260805100000_db_invariants_check_constraints).
   verdict     String   @db.VarChar(20)
   notes       String?
   photoHashes Json
   createdAt   DateTime @default(now())
 
-  tradeId String @unique
-  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  tradeId         String @unique
+  trade           Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
   authenticatorId String
   authenticator   User   @relation(fields: [authenticatorId], references: [id])
 
@@ -108,6 +168,7 @@ model AuthenticationReport {
 
 model LedgerEntry {
   id        String   @id @default(uuid())
+  eventId   String   @unique @default(uuid())
   type      String   @db.VarChar(50)
   payload   Json
   prevHash  String
@@ -116,8 +177,16 @@ model LedgerEntry {
   createdAt DateTime @default(now())
 
   passportId String
-  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Restrict)
 
+  // Append-only: a BEFORE UPDATE OR DELETE trigger
+  // (trg_ledger_entries_append_only, 20260806120000_passport_ledger_integrity)
+  // rejects any mutation at the database level. Only INSERTs are allowed;
+  // the hash chain (prevHash -> thisHash) is verified on read by the
+  // passport module and returns verified=false on mismatch.
+  // The unique (passportId, prevHash) index makes a chain fork impossible.
+
+  @@unique([passportId, prevHash])
   @@index([passportId])
   @@map("ledger_entries")
 }

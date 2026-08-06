@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   Post,
   Request,
@@ -10,16 +9,15 @@ import {
 } from '@nestjs/common';
 import { TradingService } from './trading.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { RecordVerdictDto } from './dto/record-verdict.dto';
-import { FundEscrowDto } from './dto/fund-escrow.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { DisputeDto } from './dto/dispute.dto';
-import { Roles } from './decorators/roles.decorator';
-import { RolesGuard } from './guards/roles.guard';
-import { AuthenticatedRequest } from './types/auth-user';
+import { Roles } from '../identity/decorators/roles.decorator';
+import { RolesGuard } from '../identity/guards/roles.guard';
+import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
+import { AuthenticatedRequest } from '../identity/types/auth-user';
 
 @Controller('trades')
-@UseGuards(RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class TradingController {
   constructor(private readonly tradingService: TradingService) {}
 
@@ -51,27 +49,6 @@ export class TradingController {
     return this.tradingService.submitForAuth(id, req.user);
   }
 
-  @Post(':id/authentication-verdict')
-  @Roles('AUTHENTICATOR', 'ADMIN')
-  async recordAuthVerdict(
-    @Param('id') id: string,
-    @Body() dto: RecordVerdictDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
-    return this.tradingService.recordAuthVerdict(id, dto, req.user);
-  }
-
-  @Post(':id/fund-escrow')
-  @Roles('BUYER', 'ADMIN')
-  async fundEscrow(
-    @Param('id') id: string,
-    @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body() dto: FundEscrowDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
-    return this.tradingService.fundEscrow(id, dto, idempotencyKey, req.user);
-  }
-
   @Post(':id/mark-shipped')
   @Roles('SELLER', 'ADMIN')
   async markShipped(
@@ -86,12 +63,6 @@ export class TradingController {
   @Roles('ADMIN')
   async markDelivered(@Param('id') id: string) {
     return this.tradingService.markDelivered(id);
-  }
-
-  @Post(':id/release')
-  @Roles('BUYER', 'ADMIN')
-  async release(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    return this.tradingService.release(id, req.user);
   }
 
   @Post(':id/dispute')

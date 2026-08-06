@@ -33,24 +33,28 @@ services:
       JWT_SECRET: dev-secret-change-in-production
       PASSPORT_SIGNER_PRIVATE_KEY: |
         -----BEGIN PRIVATE KEY-----
-        MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgjAsxB06wA6hv12xz
-        ZbPIEiIPXHm06RGj0eQeiKj9wMyhRANCAARcLv7sV5CG2keFV0J4379fPbenkPcN
-        gYpFxsnsBYDPBJezeRWW7LQ8ESB4s5eFfT1Pmrqr84vIvcIXvJweV3f0
+        MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggfDAe4a0Hgmjmflm
+        CLYeise7ZuCvVeZzyZ8MkuuY1AGhRANCAAQLnyKjEItfBcec8VdkRzHSGpIJE7+p
+        F6wtr7JIa8uPR9vRtEQ3cCpLeQD6rQsDB/MKSG9jTKhhQ6+yL7FUmDRI
         -----END PRIVATE KEY-----
     depends_on:
       postgres:
         condition: service_healthy
-    command: sh -c "npx prisma migrate deploy && node dist/src/main"
+    command: sh -c "npx prisma migrate deploy && node dist/main"
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      # Public URL baked into the client bundle at build time (the browser
+      # reaches the backend via the host-published port 3001).
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001
     restart: always
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3001
+      # Server-side RSC fetches reach the backend via the compose network.
       API_URL: http://backend:3001
 
 volumes:
