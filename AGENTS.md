@@ -74,10 +74,12 @@ docker compose exec frontend npm test      # frontend tests
 ## Trade State Machine
 Allowed transitions only:
 `DRAFT` → `PENDING_AUTH` → `AUTH_PASSED` → `ESCROW_FUNDED` → `SHIPPED` → `DELIVERED` → `RELEASED`
-Unhappy terminals: `AUTH_FAILED`, `REFUNDED_PRE_SHIP`, `REFUNDED_POST_DELIVERY`, `DISPUTED`, `EXPIRED`, `CANCELLED`, `LOST_IN_TRANSIT`
+`DELIVERED` → `DISPUTED`, then `DISPUTED` → `RELEASED` (resolved for seller) or `DISPUTED` → `REFUNDED_POST_DELIVERY` (resolved for buyer)
+Unhappy terminals: `AUTH_FAILED`, `REFUNDED_PRE_SHIP`, `REFUNDED_POST_DELIVERY`, `EXPIRED`, `CANCELLED`, `LOST_IN_TRANSIT`
 
 ## Passport Rules
 - Stored in Postgres `ledger_entries` with `prev_hash` / `this_hash` (SHA-256 of canonical JSON)
+- Append-only is enforced at the database level: a `BEFORE UPDATE OR DELETE` trigger rejects any mutation of `ledger_entries`
 - `GET /passport/by-serial/:serial` is public, verifies entire chain on read, returns `verified: boolean`
 - Tampered rows must return `verified=false` without throwing
 
