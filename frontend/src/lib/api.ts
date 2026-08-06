@@ -171,6 +171,7 @@ const API_URL =
 const TOKEN_KEY = 'allchrono.token';
 
 let authToken: string | null = null;
+let authUser: AuthUser | null = null;
 
 export function setAuthToken(token: string | null) {
   authToken = token;
@@ -187,6 +188,30 @@ export function getAuthToken(): string | null {
   if (authToken) return authToken;
   if (typeof window !== 'undefined') {
     return window.localStorage.getItem(TOKEN_KEY);
+  }
+  return null;
+}
+
+export function setAuthUser(user: AuthUser | null) {
+  authUser = user;
+  if (typeof window !== 'undefined') {
+    if (user) {
+      localStorage.setItem('allchrono_user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('allchrono_user');
+    }
+  }
+}
+
+export function getAuthUser(): AuthUser | null {
+  if (authUser) return authUser;
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('allchrono_user');
+      return raw ? (JSON.parse(raw) as AuthUser) : null;
+    } catch {
+      return null;
+    }
   }
   return null;
 }
@@ -269,8 +294,12 @@ export const api = {
     });
   },
 
+  me(token?: string): Promise<UserProfile> {
+    return request<UserProfile>('/auth/me', { token });
+  },
+
   getMe(): Promise<UserProfile> {
-    return request<UserProfile>('/auth/me');
+    return api.me();
   },
 
   listWatches(params: WatchListParams = {}): Promise<WatchListResponse> {
@@ -298,7 +327,9 @@ export const api = {
   },
 
   listTrades(token?: string): Promise<SellerTradeProjection[]> {
-    return request<SellerTradeProjection[]>('/trades', { token });
+    return request<{ data: SellerTradeProjection[] }>('/trades', { token }).then(
+      (res) => res.data,
+    );
   },
 
   getTrade(id: string, token?: string): Promise<Trade> {

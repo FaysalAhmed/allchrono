@@ -17,7 +17,8 @@ export default function LoginPage({
         <div className="text-center">
           <h1 className="text-2xl font-semibold text-slate-900">Sign in</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Buyers sign in to fund escrow, release payments, and raise disputes.
+            Sign in to buy authenticated luxury watches or manage your seller
+            console.
           </p>
         </div>
         <LoginForm next={searchParams.next} />

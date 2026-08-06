@@ -1,57 +1,19 @@
 import { Test } from '@nestjs/testing';
-import { ExecutionContext, ForbiddenException, INestApplication } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../../src/app.module';
-import { JwtAuthGuard } from '../../src/identity/guards/jwt-auth.guard';
-import { RolesGuard } from '../../src/identity/guards/roles.guard';
-import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { ROLES_KEY } from '../../src/identity/decorators/roles.decorator';
-import { Request } from 'express';
 
 jest.setTimeout(30000);
-
-const createMockGuard = () => {
-  const reflector = new Reflector();
-  return {
-    canActivate(context: ExecutionContext): boolean {
-      const req = context.switchToHttp().getRequest<
-        Request & { user: { sub: string; roles: string[] } }
-      >();
-      const userId = req.headers['x-test-user-id'] as string | undefined;
-      const rolesHeader = req.headers['x-test-roles'] as string | undefined;
-
-      if (userId && rolesHeader) {
-        req.user = { sub: userId, roles: rolesHeader.split(',') };
-      }
-
-      const requiredRoles = reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]);
-
-      if (!requiredRoles || requiredRoles.length === 0) {
-        return true;
-      }
-
-      const user = req.user;
-
-      if (!user) {
-        throw new ForbiddenException('Insufficient role');
-      }
-
-      if (user.roles.some((role) => requiredRoles.includes(role))) {
-        return true;
-      }
-
-      throw new ForbiddenException('Insufficient role');
-    },
-  };
-};
 
 describe('Trade lifecycle (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let sellerToken: string;
+  let buyerToken: string;
+  let authenticatorToken: string;
+  let adminToken: string;
   let sellerId: string;
   let buyerId: string;
   let authenticatorId: string;
@@ -60,17 +22,13 @@ describe('Trade lifecycle (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideGuard(JwtAuthGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(RolesGuard)
-      .useValue(createMockGuard())
-      .compile();
+    }).compile();
 
     app = moduleRef.createNestApplication();
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
+    const jwtService = moduleRef.get(JwtService);
 
     const leftoverTrades = await prisma.trade.findMany({
       where: { watch: { referenceNumber: 'E2E-REF-001' } },
@@ -138,6 +96,14 @@ describe('Trade lifecycle (e2e)', () => {
     });
     authenticatorId = authenticator.id;
 
+    const sign = (sub: string, roles: string[]) =>
+      jwtService.sign({ sub, roles });
+
+    sellerToken = sign(sellerId, ['SELLER']);
+    buyerToken = sign(buyerId, ['BUYER']);
+    authenticatorToken = sign(authenticatorId, ['AUTHENTICATOR']);
+    adminToken = sign(authenticatorId, ['ADMIN']);
+
     const passport = await prisma.passport.create({
       data: { serialNumber: 'E2E-SN-001' },
     });
@@ -187,8 +153,7 @@ describe('Trade lifecycle (e2e)', () => {
   it('POST /trades creates a DRAFT trade against an available watch', async () => {
     const res = await request(app.getHttpServer())
       .post('/trades')
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .send({ watchId })
       .expect(201);
 
@@ -212,8 +177,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/submit-for-auth`)
-      .set('x-test-user-id', sellerId)
-      .set('x-test-roles', 'SELLER')
+      .set('Authorization', `Bearer ${sellerToken}`)
       .expect(201);
 
     expect(res.body.state).toBe('PENDING_AUTH');
@@ -223,8 +187,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/authentication-verdict`)
-      .set('x-test-user-id', authenticatorId)
-      .set('x-test-roles', 'AUTHENTICATOR')
+      .set('Authorization', `Bearer ${authenticatorToken}`)
       .send({ verdict: 'PASS', notes: 'Looks good', photoHashes: [] })
       .expect(201);
 
@@ -237,8 +200,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/fund-escrow`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .set('idempotency-key', 'key-1')
       .send({ amount: 10000 })
       .expect(201);
@@ -252,8 +214,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/fund-escrow`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .set('idempotency-key', 'key-1')
       .send({ amount: 10000 })
       .expect(200);
@@ -265,8 +226,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     await request(app.getHttpServer())
       .post(`/trades/${tradeId}/fund-escrow`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .set('idempotency-key', 'key-1')
       .send({ amount: 9999 })
       .expect(409);
@@ -276,8 +236,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/mark-shipped`)
-      .set('x-test-user-id', sellerId)
-      .set('x-test-roles', 'SELLER')
+      .set('Authorization', `Bearer ${sellerToken}`)
       .send({ trackingNumber: 'TRK-12345' })
       .expect(201);
 
@@ -290,8 +249,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/mark-delivered`)
-      .set('x-test-user-id', authenticatorId)
-      .set('x-test-roles', 'ADMIN')
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(201);
 
     expect(res.body.state).toBe('DELIVERED');
@@ -303,8 +261,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/release`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .expect(201);
 
     expect(res.body.state).toBe('RELEASED');
@@ -315,8 +272,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .get(`/trades/${tradeId}`)
-      .set('x-test-user-id', sellerId)
-      .set('x-test-roles', 'SELLER')
+      .set('Authorization', `Bearer ${sellerToken}`)
       .expect(200);
 
     expect(res.body.projection).toBe('SELLER');
@@ -330,8 +286,7 @@ describe('Trade lifecycle (e2e)', () => {
     const tradeId = (global as any).__tradeId;
     const res = await request(app.getHttpServer())
       .get(`/trades/${tradeId}`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .expect(200);
 
     expect(res.body.projection).toBe('BUYER');
@@ -358,8 +313,7 @@ describe('Trade lifecycle (e2e)', () => {
 
     const res = await request(app.getHttpServer())
       .post(`/trades/${trade.id}/dispute`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .send({ reason: 'Watch arrived damaged' })
       .expect(201);
 
@@ -384,8 +338,7 @@ describe('Trade lifecycle (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/trades/${trade.id}/fund-escrow`)
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .set('idempotency-key', 'key-invalid')
       .send({ amount: 10000 })
       .expect(409);
@@ -408,8 +361,7 @@ describe('Trade lifecycle (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/trades')
-      .set('x-test-user-id', buyerId)
-      .set('x-test-roles', 'BUYER')
+      .set('Authorization', `Bearer ${buyerToken}`)
       .send({ watchId })
       .expect(409);
 

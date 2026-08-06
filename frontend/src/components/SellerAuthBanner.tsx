@@ -1,13 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { api, getAuthToken, setAuthToken, AuthUser } from '@/lib/api';
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  api,
+  getAuthToken,
+  getAuthUser,
+  setAuthToken,
+  setAuthUser,
+  AuthUser,
+} from '@/lib/api';
 
 export function SellerAuthBanner({
   onAuthChange,
 }: {
   onAuthChange?: () => void;
 }) {
+  const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,8 +25,9 @@ export function SellerAuthBanner({
     setLoading(true);
     setError(null);
     try {
-      const res = await api.login('seller@allchrono.dev', 'password123');
+      const res = await api.login('seller@allchrono.test', 'password123');
       setAuthToken(res.token);
+      setAuthUser(res.user);
       setUser(res.user);
       if (onAuthChange) onAuthChange();
     } catch (err) {
@@ -29,23 +39,37 @@ export function SellerAuthBanner({
 
   const logout = () => {
     setAuthToken(null);
+    setAuthUser(null);
     setUser(null);
+    router.push('/login');
     if (onAuthChange) onAuthChange();
   };
 
-  useEffect(() => {
+  const loadUser = useCallback(async () => {
     const token = getAuthToken();
-    if (token && !user) {
-      setUser({
-        id: 'seller-id',
-        email: 'seller@allchrono.dev',
-        firstName: 'Jane',
-        lastName: 'Doe',
-        roles: ['SELLER'],
-        kycStatus: 'VERIFIED',
-      });
+    if (!token) {
+      setUser(null);
+      return;
     }
-  }, [user]);
+    const cached = getAuthUser();
+    if (cached) {
+      setUser(cached);
+      return;
+    }
+    try {
+      const fresh = await api.me();
+      setAuthUser(fresh);
+      setUser(fresh);
+    } catch {
+      setAuthToken(null);
+      setAuthUser(null);
+      setUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUser();
+  }, [loadUser]);
 
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand-200 bg-brand-50/50 p-4">
@@ -55,10 +79,15 @@ export function SellerAuthBanner({
         </div>
         <div>
           <p className="text-sm font-medium text-slate-900">
-            {user ? `${user.firstName} ${user.lastName} (${user.email})` : 'Not Logged In'}
+            {user
+              ? `${user.firstName} ${user.lastName} (${user.email})`
+              : 'Not Logged In'}
           </p>
           <p className="text-xs text-slate-500">
-            Seller Console &bull; {user ? 'Authenticated as SELLER' : 'Log in as seller to perform seller actions'}
+            Seller Console &bull;{' '}
+            {user
+              ? 'Authenticated as SELLER'
+              : 'Sign in to perform seller actions'}
           </p>
         </div>
       </div>

@@ -78,8 +78,8 @@ export default function CreateListingPage() {
 
     try {
       await api.createWatch(dto);
-      // Success! Navigate to seller dashboard
-      router.push('/seller');
+      // Success! Navigate to seller dashboard with a created flag
+      router.push('/seller?created=1');
     } catch (err) {
       // Rollback Path: Server error occurred!
       setOptimisticSuccess(false);

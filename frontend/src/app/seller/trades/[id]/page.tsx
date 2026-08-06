@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api, PassportResponse, SellerTradeProjection } from '@/lib/api';
+import { SlaCountdown } from '@/components/SlaCountdown';
 
 export default function SellerTradeDetailPage({
   params,
@@ -212,8 +213,8 @@ export default function SellerTradeDetailPage({
                 <div>
                   <p className="font-semibold text-emerald-800">✓ Escrow Funded by Buyer!</p>
                   {trade.shipmentSlaDeadline && (
-                    <p className="text-amber-700 font-medium mt-0.5">
-                      Shipment SLA Deadline: {new Date(trade.shipmentSlaDeadline).toLocaleString()}
+                    <p className="mt-0.5 font-mono text-[11px]">
+                      Shipment SLA: <SlaCountdown deadline={trade.shipmentSlaDeadline} />
                     </p>
                   )}
                 </div>
@@ -265,6 +266,20 @@ export default function SellerTradeDetailPage({
                 <span className="font-mono font-bold text-purple-700">
                   {trade.trackingNumber ?? 'N/A'}
                 </span>
+              </p>
+              {trade.shipmentSlaDeadline && (
+                <p className="mt-1 font-mono text-[11px]">
+                  Shipment SLA: <SlaCountdown deadline={trade.shipmentSlaDeadline} />
+                </p>
+              )}
+            </div>
+          )}
+
+          {isAuthFailed && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-4">
+              <p className="font-semibold text-red-800">Authentication Failed</p>
+              <p className="mt-1 text-slate-700">
+                {trade.authReport?.notes ?? 'Verification standard not met.'}
               </p>
             </div>
           )}
