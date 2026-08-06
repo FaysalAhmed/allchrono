@@ -56,6 +56,9 @@ services:
     environment:
       # Server-side RSC fetches reach the backend via the compose network.
       API_URL: http://backend:3001
+      # Browser-side fetches use the host-published port (also set via the
+      # NEXT_PUBLIC_API_URL build arg above so it is baked into the bundle).
+      NEXT_PUBLIC_API_URL: http://localhost:3001
 
 volumes:
   postgres_data:

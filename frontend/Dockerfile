@@ -37,6 +37,12 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/jest.config.js ./jest.config.js
 COPY --from=builder /app/jest.setup.ts ./jest.setup.ts
 
+# Sources + jest config so `npm test` works inside the container.
+COPY --from=builder /app/src ./src
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/jest.config.js ./jest.config.js
+COPY --from=builder /app/jest.setup.ts ./jest.setup.ts
+
 EXPOSE 3000
 
 CMD ["sh", "-c", "NODE_ENV=production npm start"]

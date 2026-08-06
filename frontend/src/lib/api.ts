@@ -157,13 +157,16 @@ export class ApiError extends Error {
   }
 }
 
-// Server-side fetches (RSC) use API_URL (compose sets it to the backend
-// container hostname http://backend:3001); the browser bundle uses the
-// NEXT_PUBLIC_API_URL value baked in at build time (http://localhost:3001).
+// Server-side fetches (RSC) use API_URL, which compose sets to the backend
+// container hostname (http://backend:3001). Client-side fetches use the
+// NEXT_PUBLIC_API_URL value baked into the bundle at build time
+// (http://localhost:3001 via the host-published port).
 const API_URL =
   typeof window === 'undefined'
-    ? (process.env.API_URL ?? 'http://localhost:3001')
-    : (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001');
+    ? process.env.API_URL ??
+      process.env.NEXT_PUBLIC_API_URL ??
+      'http://localhost:3001'
+    : process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 const TOKEN_KEY = 'allchrono.token';
 
