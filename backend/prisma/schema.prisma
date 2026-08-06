@@ -18,10 +18,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  sellerTrades    Trade[]        @relation("SellerTrades")
-  buyerTrades     Trade[]        @relation("BuyerTrades")
-  authReports     AuthenticationReport[]
-  watches         Watch[]
+  sellerTrades Trade[]                @relation("SellerTrades")
+  buyerTrades  Trade[]                @relation("BuyerTrades")
+  authReports  AuthenticationReport[]
+  watches      Watch[]
 
   @@map("users")
 }
@@ -78,12 +78,12 @@ model Trade {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  watchId     String
-  watch       Watch          @relation(fields: [watchId], references: [id])
-  sellerId    String
-  seller      User           @relation("SellerTrades", fields: [sellerId], references: [id])
-  buyerId     String
-  buyer       User           @relation("BuyerTrades", fields: [buyerId], references: [id])
+  watchId  String
+  watch    Watch  @relation(fields: [watchId], references: [id])
+  sellerId String
+  seller   User   @relation("SellerTrades", fields: [sellerId], references: [id])
+  buyerId  String
+  buyer    User   @relation("BuyerTrades", fields: [buyerId], references: [id])
 
   authReport     AuthenticationReport?
   idempotencyKeys IdempotencyKey[]
@@ -111,8 +111,8 @@ model AuthenticationReport {
   photoHashes Json
   createdAt   DateTime @default(now())
 
-  tradeId String @unique
-  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  tradeId         String @unique
+  trade           Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
   authenticatorId String
   authenticator   User   @relation(fields: [authenticatorId], references: [id])
 
@@ -121,6 +121,7 @@ model AuthenticationReport {
 
 model LedgerEntry {
   id        String   @id @default(uuid())
+  eventId   String   @unique @default(uuid())
   type      String   @db.VarChar(50)
   payload   Json
   prevHash  String
@@ -129,8 +130,9 @@ model LedgerEntry {
   createdAt DateTime @default(now())
 
   passportId String
-  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  passport   Passport @relation(fields: [passportId], references: [id], onDelete: Restrict)
 
+  @@unique([passportId, prevHash])
   @@index([passportId])
   @@map("ledger_entries")
 }
