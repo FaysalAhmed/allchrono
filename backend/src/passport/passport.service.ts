@@ -201,6 +201,10 @@ export class PassportService {
 
     while (current) {
       ordered.push(current);
+      if (ordered.length > entries.length) {
+        // A cycle (or repeated hash) would otherwise loop forever.
+        return { ordered: [], verified: false };
+      }
       current = byPrevHash.get(current.thisHash);
     }
 
