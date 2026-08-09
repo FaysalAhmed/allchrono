@@ -44,8 +44,26 @@ Feature modules (`TradingModule`, `EscrowModule`, `PassportModule`, `WatchesModu
 * [`JwtAuthGuard`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/src/identity/guards/jwt-auth.guard.ts): Validates JWT bearer headers and injects `AuthenticatedUser` into request contexts.
 * [`RolesGuard`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/src/identity/guards/roles.guard.ts): Reads metadata set by `@Roles('SELLER', 'ADMIN')` decorators and blocks unauthorized roles with 403 Forbidden.
 
-### 2.3 Event-Driven Side Effects & Interceptors
-* **Domain Events**: Handled via NestJS `EventEmitter2` (`trade.created`, `trade.state.changed`, `trade.funded`, `trade.shipped`, etc.). Domain aggregates mutate state synchronously inside database transactions, while non-blocking side effects (notifications, auditing) consume domain events asynchronously.
+* **Domain Events via `EventEmitter2`**: Powered by NestJS `@nestjs/event-emitter`, `EventEmitter2` implements an in-memory Publish-Subscribe (Pub/Sub) event bus. Its primary purpose is to **decouple the core domain state transitions from non-blocking side-effects**. 
+  
+  **Concrete Example**: When a buyer releases escrow funds, `TradeApplicationService` executes the DB write and emits `TradeReleasedEvent`. Three independent listeners consume the event asynchronously without blocking the user response:
+  1. **Publisher (`TradeApplicationService`)**:
+     ```typescript
+     await this.prisma.trade.update({ where: { id: tradeId }, data: updated.toRecord() });
+     this.eventEmitter.emit('trade.released', new TradeReleasedEvent(tradeId, sellerId, netPayout));
+     ```
+  2. **Event Class ([`trade.events.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/events/trade.events.ts#L51-L57))**:
+     ```typescript
+     export class TradeReleasedEvent {
+       constructor(public readonly tradeId: string, public readonly sellerId: string, public readonly netPayout: number) {}
+     }
+     ```
+  3. **Subscriber Listeners**:
+     * [`TradeNotificationListener`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/events/listeners/trade-notification.listener.ts#L21-L26): Sends payout notification email to seller.
+     * `TradeSearchIndexListener`: Updates catalog search index.
+     * `TradeLoggingListener`: Appends immutable audit log.
+
+
 * **Idempotency Execution**: [`EscrowService.fundEscrow`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/src/escrow/escrow.service.ts#L35-L98) checks the `Idempotency-Key` header, hashes request bodies using SHA-256 canonicalization, and atomically replays previous responses or returns `409 Conflict` if the key is reused with a modified request payload.
 
 ---

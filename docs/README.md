@@ -50,6 +50,7 @@ docs/
 * **[Trade State Machine Specification](architecture/trade-state-machine.md)** — Mermaid state diagrams, transition matrices, trigger methods, and invariant guards.
 * **[Idempotent Escrow Funding Architecture](architecture/idempotent-escrow-funding.md)** — In-depth breakdown of `POST /trades/:id/fund-escrow`, canonical request hashing, race-condition handling, and double-charging protection.
 * **[Cryptographic Passport Ledger Specification](architecture/passport-ledger-architecture.md)** — Deep-dive into SHA-256 hash chains, raw PostgreSQL append-only SQL triggers, anti-fork indexes, and $O(N)$ read verification.
+* **[Redis Integration Architecture & Proposal](architecture/redis-integration-proposal.md)** — Step-by-step blueprint for Redis container setup, $O(1)$ passport read-caching, Redlock idempotency locks, and pub/sub event streaming.
 
 
 ---
