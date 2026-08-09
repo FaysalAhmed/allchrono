@@ -103,8 +103,14 @@ Unhappy terminals: `AUTH_FAILED`, `REFUNDED_PRE_SHIP`, `REFUNDED_POST_DELIVERY`,
 - ≥2 ADRs in `docs/adr/` (3 already exist; preserve unless justified)
 - `docs/walkthrough.md` — state machine, idempotency design, one thing to improve
 
+## Documentation Policy
+- Everything discussed in chat (architectural explanations, domain models, state machine specifications, code walkthroughs, design tradeoffs, and interview preparation) MUST be properly documented in Markdown (`.md`) files inside the `docs/` directory.
+- All code implementations, custom logic, functions, classes, and code changes in the repository MUST be thoroughly documented and explained in Markdown (`.md`) files inside the `docs/` directory so that every line of code has a clear written technical explanation.
+
+
 ## Do Not
 - Pull in ethers.js, testnets, Solidity, or real blockchain tooling
 - Over-engineer pricing or KYC (simulated)
 - Add CI/Kubernetes/cloud infra
 - Deviate from the domain model without an ADR
+

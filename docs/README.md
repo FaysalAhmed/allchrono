@@ -1,0 +1,58 @@
+# 📚 AllChrono Master Documentation Directory
+
+Welcome to the **AllChrono** documentation portal. This directory contains the complete technical specifications, architectural decision records (ADRs), state machine diagrams, idempotency designs, and interview preparation guides.
+
+---
+
+## 🗂️ Documentation Structure
+
+```text
+docs/
+├── README.md                           <-- (Master Documentation Portal - You are here)
+├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
+├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
+│
+├── adr/                                <-- Architectural Decision Records (ADRs)
+│   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
+│   ├── 002-event-driven-state-transitions.md <-- Synchronous Aggregate State Machine Rationale
+│   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
+│
+├── architecture/                       <-- Core Technical Specifications & Design Specs
+│   ├── architecture-evaluation.md      <-- Comprehensive Architectural Evaluation & DDD Reflection
+│   ├── trade-state-machine.md          <-- 14-State Machine Specification & Mermaid Diagrams
+│   ├── idempotent-escrow-funding.md    <-- Idempotency Protection & SHA-256 Hashing Specification
+│   └── passport-ledger-architecture.md  <-- Cryptographic SHA-256 Passport Ledger Specification
+
+│
+└── interview/                          <-- Final Interview & Code Walkthrough Guides
+    └── interview-preparation.md        <-- Master Interview Prep, Q&A, and Tradeoff Guide
+```
+
+---
+
+## 🚀 Quick Navigation
+
+### 1. 🏁 Primary Deliverables
+* **[Project Walkthrough](walkthrough.md)** — Core walkthrough covering state machine transitions, idempotency design, and system tradeoffs.
+* **[Supplementary System Documentation](supplementary-documentation.md)** — Consolidated end-to-end documentation including SRS, SAD, API reference, and domain models.
+
+---
+
+### 2. 🏛️ Architectural Decision Records (ADRs)
+* **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM/MikroORM.
+* **[ADR 002: State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
+* **[ADR 003: Passport Ledger](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chains vs. Blockchain tooling.
+
+---
+
+### 3. 📐 Technical & Deep-Dive Specifications
+* **[Architecture Evaluation & DDD Reflection](architecture/architecture-evaluation.md)** — DDD bounded context evaluation, NestJS patterns, RSC frontend architecture, and empirical verification.
+* **[Trade State Machine Specification](architecture/trade-state-machine.md)** — Mermaid state diagrams, transition matrices, trigger methods, and invariant guards.
+* **[Idempotent Escrow Funding Architecture](architecture/idempotent-escrow-funding.md)** — In-depth breakdown of `POST /trades/:id/fund-escrow`, canonical request hashing, race-condition handling, and double-charging protection.
+* **[Cryptographic Passport Ledger Specification](architecture/passport-ledger-architecture.md)** — Deep-dive into SHA-256 hash chains, raw PostgreSQL append-only SQL triggers, anti-fork indexes, and $O(N)$ read verification.
+
+
+---
+
+### 4. 🎯 Final Interview Preparation
+* **[Master Interview Preparation Guide](interview/interview-preparation.md)** — 30-second pitch, deep-dive code walkthroughs, 5 honest engineering tradeoffs, PostgreSQL database invariants, and model Q&A answers.

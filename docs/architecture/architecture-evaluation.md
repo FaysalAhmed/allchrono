@@ -19,8 +19,9 @@ The system is partitioned into discrete bounded contexts in `backend/src/`:
 ### 1.2 Aggregates & Value Objects
 * **`Trade` Aggregate Root** ([`trade.ts`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/src/trading/domain/trade.ts)):
   Encapsulates all 14 trade states (`DRAFT`, `PENDING_AUTH`, `AUTH_PASSED`, `ESCROW_FUNDED`, `SHIPPED`, `DELIVERED`, `RELEASED`, `DISPUTED`, etc.). State mutations occur exclusively via aggregate methods (`submitForAuth()`, `markShipped()`, `markDelivered()`, `dispute()`, `release()`, `fundEscrow()`), which validate state machine guards (`TradeStateMachine.assertTransition`) before mutating state.
-* **`Money` Value Object** ([`money.ts`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/src/trading/domain/money.ts)):
-  Prevents floating-point rounding errors across currency calculations. Gross price, 7% commission, and net payout ($Net = Gross \times 0.93$) are computed on aggregate creation and persisted as denormalized columns.
+* **`Money` Value Object** ([`money.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/domain/money.ts)):
+  A **Value Object** in Domain-Driven Design (DDD) is an immutable object defined purely by its attributes (its value) with **no conceptual identity (no `id`)**. Unlike Entities (e.g. `User` or `Trade` which have primary key IDs), two `Money` instances are identical if their values are equal (`moneyA.equals(moneyB)`). `Money` encapsulates currency arithmetic, enforces positive/finite value invariants upon construction (`InvalidMoneyException`), and prevents floating-point rounding errors across 7% commission calculations ($Net = Gross \times 0.93$).
+
 
 ### 1.3 Business Invariants & Role Projections
 * **Payment Isolation (Role Projections)** ([`trade-projection.ts`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/src/trading/domain/trade-projection.ts#L47-L91)):
