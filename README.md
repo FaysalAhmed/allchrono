@@ -70,9 +70,14 @@ docker compose exec frontend npm test
 
 Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`](docs/adr/):
 
-1. **Prisma ORM over TypeORM** ([ADR 001](docs/adr/001-orm-choice.md)): Selected Prisma for strict type-safety, auto-generated TypeScript client, clean declarative schema migrations, and reliable PostgreSQL transaction support.
-2. **Synchronous Domain Aggregate State Machine** ([ADR 002](docs/adr/002-event-driven-state-transitions.md)): Enforces all trade lifecycle transitions and invariant checks inside the `Trade` aggregate root synchronously within single DB transactions to guarantee zero invalid states.
-3. **Append-Only Passport Ledger in PostgreSQL** ([ADR 003](docs/adr/003-passport-hash-chain-in-postgres.md)): Implements the watch Passport as an append-only Postgres SHA-256 hash chain (signer identity derived from a static keypair) guarded by a database trigger preventing `UPDATE` or `DELETE` operations.
+1. **Prisma ORM over TypeORM** ([ADR 001](docs/adr/001-orm-choice.md))
+   - **Why:** The project uses TypeScript end-to-end, so compile-time type safety for database queries is non-negotiable. Prisma's schema-first approach keeps the data model in a single version-controlled file and generates a type-safe client automatically. Migrations integrate cleanly with Docker Compose, and the query builder is expressive enough for our CRUD + transaction needs without the boilerplate of raw SQL or the decorator pitfalls of TypeORM.
+
+2. **Synchronous Domain Aggregate State Machine** ([ADR 002](docs/adr/002-event-driven-state-transitions.md))
+   - **Why:** The Trade aggregate has a strict lifecycle with hard invariants (at most one active trade per watch, funds only released via `ESCROW_FUNDED → RELEASED`). Synchronous methods inside the aggregate enforce transition guards before any mutation, and the caller persists the whole record in a single Prisma transaction. An event-sourced or async state machine would introduce eventual consistency, outbox/retry complexity, and rehydration logic that is unjustified for a bounded lifecycle with no external audit requirement beyond the Passport ledger.
+
+3. **Append-Only Passport Ledger in PostgreSQL** ([ADR 003](docs/adr/003-passport-hash-chain-in-postgres.md))
+   - **Why:** The spec explicitly rules out real blockchain tooling. Postgres gives us ACID guarantees, relational joins to watch data, and the ability to enforce append-only immutability with a `BEFORE UPDATE OR DELETE` trigger. The SHA-256 hash chain provides tamper evidence at the application layer: each entry stores the previous entry's hash, and verification runs on every read. We accepted the O(n) read cost as a known tradeoff for the exercise scope; a production system would add a Merkle root or cached chain hash to short-circuit verification.
 
 ---
 
@@ -85,12 +90,15 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 ---
 
 ## 📄 Documentation Links
-* [Authenticator Console & Verification Workflow (`docs/authenticator-console-ui.md`)](docs/authenticator-console-ui.md)
-* [Removal of Quick Demo Login UI (`docs/remove-quick-demo-login.md`)](docs/remove-quick-demo-login.md)
-* [Human-Readable Watch Slugs & Routing Architecture (`docs/human-readable-watch-urls.md`)](docs/human-readable-watch-urls.md)
-* [Architecture Decision Records (`docs/adr/`)](docs/adr/)
-* [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
 * [Master Documentation Portal (`docs/README.md`)](docs/README.md)
-* [System Architecture Specs (`docs/architecture/`)](docs/architecture/)
-* [Interview Preparation Guides (`docs/interview/`)](docs/interview/)
-
+* [Project Overview & Purpose (`docs/project-overview.md`)](docs/project-overview.md)
+* [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
+* [Architecture Decision Records (`docs/adr/`)](docs/adr/)
+* [Trade State Machine Spec (`docs/architecture/trade-state-machine.md`)](docs/architecture/trade-state-machine.md)
+* [Idempotent Escrow Funding Spec (`docs/architecture/idempotent-escrow-funding.md`)](docs/architecture/idempotent-escrow-funding.md)
+* [Authenticator Console Workflow (`docs/authenticator-console-ui.md`)](docs/authenticator-console-ui.md)
+* [Human-Readable Watch Slugs & Routing Architecture (`docs/human-readable-watch-urls.md`)](docs/human-readable-watch-urls.md)
+* [Passport Integrity & Routing Guide (`docs/passport-integrity-and-routing.md`)](docs/passport-integrity-and-routing.md)
+* [Removal of Quick Demo Login UI (`docs/remove-quick-demo-login.md`)](docs/remove-quick-demo-login.md)
+* [Technical Improvement Roadmap (`docs/improvements.md`)](docs/improvements.md)
+* [Master Interview Preparation Guide (`docs/interview/interview-preparation.md`)](docs/interview/interview-preparation.md)

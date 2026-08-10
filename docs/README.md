@@ -1,35 +1,36 @@
-# 📚 AllChrono Master Documentation Portal
+# 📚 AllChrono Master Documentation Directory
 
-Welcome to the **AllChrono** documentation portal. This directory contains the technical specifications, architectural decision records (ADRs), state machine diagrams, domain models, user guides, and interview preparation resources.
+Welcome to the **AllChrono** documentation portal. This directory contains the complete technical specifications, architectural decision records (ADRs), state machine diagrams, idempotency designs, and interview preparation guides.
 
 ---
 
-## 🗂️ Documentation Tree
+## 🗂️ Documentation Structure
 
 ```text
 docs/
-├── README.md                           <-- Master Documentation Index (You are here)
-├── walkthrough.md                      <-- Project Walkthrough & Technical Tradeoffs
-├── user-guide.md                       <-- End-to-End User Guide & Role Operations
-├── user-stories.md                     <-- Product Requirements & User Stories
-├── PM_tasklist.md                      <-- Project Management Tasklist
+├── README.md                           <-- (Master Documentation Portal - You are here)
+├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
+├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
+├── project-overview.md                 <-- Comprehensive System Overview & Features
+├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
+├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
+├── authenticator-console-ui.md        <-- Authenticator Console & Verification Workflow
+├── remove-quick-demo-login.md          <-- Removal of Quick Demo Login UI Guide
+├── human-readable-watch-urls.md        <-- Human-Readable Watch Slugs & Routing Architecture
 │
 ├── adr/                                <-- Architectural Decision Records (ADRs)
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
-│   ├── 002-event-driven-state-transitions.md <-- Aggregate Root State Machine Rationale
-│   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Ledger Rationale
+│   ├── 002-event-driven-state-transitions.md <-- Synchronous Aggregate State Machine Rationale
+│   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
 │
-├── architecture/                       <-- Technical Architecture & System Specs
-│   ├── SAD.md                          <-- Software Architecture Document
-│   ├── SRS.md                          <-- Software Requirements Specification
-│   ├── api-spec.md                     <-- REST API Endpoint Specifications
-│   ├── database-schema.md              <-- PostgreSQL Relational Schema
-│   ├── database-diagram.md             <-- Mermaid Entity Relationship Diagrams
-│   ├── domain-model.md                 <-- DDD Bounded Contexts & Domain Model
-│   ├── state-machine.md                <-- 14-State Machine Specifications & Matrix
-│   └── passport.md                     <-- Cryptographic Passport Ledger Architecture
+├── architecture/                       <-- Core Technical Specifications & Design Specs
+│   ├── architecture-evaluation.md      <-- Comprehensive Architectural Evaluation & DDD Reflection
+│   ├── trade-state-machine.md          <-- 14-State Machine Specification & Mermaid Diagrams
+│   ├── idempotent-escrow-funding.md    <-- Idempotency Protection & SHA-256 Hashing Specification
+│   ├── passport-ledger-architecture.md  <-- Cryptographic SHA-256 Passport Ledger Specification
+│   └── redis-integration-proposal.md   <-- Redis Caching, Idempotency Locks & Pub/Sub Blueprint
 │
-└── interview/                          <-- Interview & Assessment Guides
+└── interview/                          <-- Final Interview & Code Walkthrough Guides
     ├── interview-preparation.md        <-- Master Technical Interview Preparation Guide
     └── senior-engineer-interview-questions.md <-- Senior Engineer Q&A & Architecture Reflections
 ```
@@ -38,33 +39,32 @@ docs/
 
 ## 🚀 Quick Navigation
 
-### 1. 🏁 Primary Guides & Overview
+### 1. 🏁 Primary Deliverables & Overview
 * **[Project Walkthrough](walkthrough.md)** — Core walkthrough covering state machine transitions, idempotency design, and system tradeoffs.
-* **[End-to-End User Guide](user-guide.md)** — Step-by-step user manual for Sellers, Buyers, and Authenticators.
-* **[User Stories & Acceptance Criteria](user-stories.md)** — Core product requirements and functional acceptance criteria.
-* **[Project Management Tasklist](PM_tasklist.md)** — Task execution and module delivery checklist.
+* **[Supplementary System Documentation](supplementary-documentation.md)** — Consolidated end-to-end documentation including SRS, SAD, API reference, and domain models.
+* **[Project Overview](project-overview.md)** — System architecture summary and functional domain features.
+* **[Authenticator Console Workflow](authenticator-console-ui.md)** — Authenticator Console UI and verdict submission lifecycle.
+* **[Human-Readable Watch Slugs](human-readable-watch-urls.md)** — Watch slug generation and dual UUID/slug URL routing.
+* **[Removal of Quick Demo Login](remove-quick-demo-login.md)** — Security refactoring and removal of demo login UI shortcuts.
 
 ---
 
 ### 2. 🏛️ Architectural Decision Records (ADRs)
-* **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM / MikroORM.
-* **[ADR 002: Synchronous Aggregate State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root state transitions vs. Event Sourcing.
-* **[ADR 003: Passport Hash Chain in PostgreSQL](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chain vs. Real Blockchain.
+* **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM/MikroORM.
+* **[ADR 002: Synchronous Aggregate State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
+* **[ADR 003: Passport Ledger](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chains vs. Blockchain tooling.
 
 ---
 
-### 3. 📐 Technical Architecture & System Specifications
-* **[Software Architecture Document (SAD)](architecture/SAD.md)** — Comprehensive architecture breakdown, module ownership, and system design.
-* **[Software Requirements Specification (SRS)](architecture/SRS.md)** — Functional specifications, constraints, and security requirements.
-* **[REST API Specifications](architecture/api-spec.md)** — Complete API endpoint definitions, request DTOs, and response schemas.
-* **[Database Schema Specification](architecture/database-schema.md)** — Prisma data models, PostgreSQL triggers, and database check constraints.
-* **[Database Diagram](architecture/database-diagram.md)** — Visual Mermaid Entity-Relationship Diagrams (ERD).
-* **[Domain-Driven Design Model](architecture/domain-model.md)** — DDD Bounded Contexts (`trading`, `passport`, `escrow`, `watches`, `identity`, `authentication`).
-* **[14-State Machine Specification](architecture/state-machine.md)** — Mermaid state diagrams, transition matrices, trigger methods, and invariant guards.
-* **[Cryptographic Passport Ledger](architecture/passport.md)** — SHA-256 hash-chain architecture, raw PostgreSQL triggers, and $O(N)$ read verification.
+### 3. 📐 Technical & Deep-Dive Specifications
+* **[Architecture Evaluation & DDD Reflection](architecture/architecture-evaluation.md)** — DDD bounded context evaluation, NestJS patterns, RSC frontend architecture, and empirical verification.
+* **[Trade State Machine Specification](architecture/trade-state-machine.md)** — Mermaid state diagrams, transition matrices, trigger methods, and invariant guards.
+* **[Idempotent Escrow Funding Architecture](architecture/idempotent-escrow-funding.md)** — In-depth breakdown of `POST /trades/:id/fund-escrow`, canonical request hashing, race-condition handling, and double-charging protection.
+* **[Cryptographic Passport Ledger Specification](architecture/passport-ledger-architecture.md)** — Deep-dive into SHA-256 hash chains, raw PostgreSQL append-only SQL triggers, anti-fork indexes, and $O(N)$ read verification.
+* **[Redis Integration Architecture & Proposal](architecture/redis-integration-proposal.md)** — Step-by-step blueprint for Redis container setup, $O(1)$ passport read-caching, Redlock idempotency locks, and pub/sub event streaming.
 
 ---
 
 ### 4. 🎯 Technical Interview Preparation
-* **[Master Interview Preparation Guide](interview/interview-preparation.md)** — 30-second pitch, deep-dive code walkthroughs, 5 engineering tradeoffs, and database invariants.
+* **[Master Interview Preparation Guide](interview/interview-preparation.md)** — 30-second pitch, deep-dive code walkthroughs, 5 honest engineering tradeoffs, PostgreSQL database invariants, and model Q&A answers.
 * **[Senior Software Engineer Interview Q&A](interview/senior-engineer-interview-questions.md)** — Comprehensive interview questions, answers, and technical system reflections.
