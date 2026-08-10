@@ -85,9 +85,9 @@ export class TradingService {
       throw new UnauthorizedException('Authentication required');
     }
 
-    const isAuthenticatorOrAdmin = user.roles.some((role) =>
+    const isAuthenticatorOrAdmin = user.roles?.some((role) =>
       ['AUTHENTICATOR', 'ADMIN'].includes(role),
-    );
+    ) ?? false;
 
     const trades = await this.prisma.trade.findMany({
       where: isAuthenticatorOrAdmin
