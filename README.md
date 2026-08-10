@@ -96,4 +96,6 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 * [Trade State Machine Spec (`docs/architecture/trade-state-machine.md`)](docs/architecture/trade-state-machine.md)
 * [Idempotent Escrow Funding Spec (`docs/architecture/idempotent-escrow-funding.md`)](docs/architecture/idempotent-escrow-funding.md)
 * [Interview Preparation Guide (`docs/interview/interview-preparation.md`)](docs/interview/interview-preparation.md)
+* [Technical Improvement & Architecture Roadmap (`docs/improvements.md`)](docs/improvements.md)
+
 
