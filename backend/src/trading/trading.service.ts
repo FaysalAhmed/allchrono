@@ -85,17 +85,21 @@ export class TradingService {
       throw new UnauthorizedException('Authentication required');
     }
 
+    const isAuthenticatorOrAdmin = user.roles.some((role) =>
+      ['AUTHENTICATOR', 'ADMIN'].includes(role),
+    );
+
     const trades = await this.prisma.trade.findMany({
-      where: { OR: [{ sellerId: id }, { buyerId: id }] },
+      where: isAuthenticatorOrAdmin
+        ? {}
+        : { OR: [{ sellerId: id }, { buyerId: id }] },
       orderBy: { createdAt: 'desc' },
       include: TRADE_INCLUDE,
     });
 
-    return {
-      data: trades.map((trade) =>
-        formatTradeProjection(trade, this.userId(user)),
-      ),
-    };
+    return trades.map((trade) =>
+      formatTradeProjection(trade, this.userId(user)),
+    );
   }
 
   async getById(tradeId: string, user: AuthenticatedUser) {
