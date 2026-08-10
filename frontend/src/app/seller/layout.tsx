@@ -18,10 +18,7 @@ export default function SellerLayout({
   return (
     <RequireAuth>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Seller Console
-          </h1>
+        <div className="flex justify-end">
           <nav className="flex gap-3 text-sm">
             {CONSOLE_LINKS.map((link) => (
               <Link
