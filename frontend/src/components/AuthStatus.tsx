@@ -43,12 +43,16 @@ export function AuthStatus() {
   }
 
   if (user) {
+    const rolesText =
+      user.roles && user.roles.length > 0 ? ` (${user.roles.join(', ')})` : '';
+
     return (
       <div className="flex items-center gap-3">
         <span className="text-sm text-slate-600">
           Signed in as{' '}
           <span className="font-medium text-slate-900">
             {user.firstName} {user.lastName}
+            <span className="text-slate-500 font-normal">{rolesText}</span>
           </span>
         </span>
         <button
