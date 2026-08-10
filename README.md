@@ -88,4 +88,9 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 * [Authenticator Console & Verification Workflow (`docs/authenticator-console-ui.md`)](docs/authenticator-console-ui.md)
 * [Architecture Decision Records (`docs/adr/`)](docs/adr/)
 * [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
+* [Master Documentation Portal (`docs/README.md`)](docs/README.md)
+* [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
+* [Architectural Decision Records (`docs/adr/`)](docs/adr/)
+* [System Architecture Specs (`docs/architecture/`)](docs/architecture/)
+* [Interview Preparation Guides (`docs/interview/`)](docs/interview/)
 
