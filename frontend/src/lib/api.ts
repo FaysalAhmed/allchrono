@@ -18,6 +18,7 @@ export type TradeState =
 
 export interface Watch {
   id: string;
+  slug?: string;
   referenceNumber: string;
   brand: string;
   model: string;
