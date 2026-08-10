@@ -90,12 +90,12 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 ---
 
 ## 📄 Documentation Links
-* [Documentation Portal (`docs/README.md`)](docs/README.md)
+* [Project Overview & Purpose (`docs/project-overview.md`)](docs/project-overview.md)
 * [Architecture Decision Records (`docs/adr/`)](docs/adr/)
 * [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
 * [Trade State Machine Spec (`docs/architecture/trade-state-machine.md`)](docs/architecture/trade-state-machine.md)
 * [Idempotent Escrow Funding Spec (`docs/architecture/idempotent-escrow-funding.md`)](docs/architecture/idempotent-escrow-funding.md)
 * [Interview Preparation Guide (`docs/interview/interview-preparation.md`)](docs/interview/interview-preparation.md)
-* [Technical Improvement & Architecture Roadmap (`docs/improvements.md`)](docs/improvements.md)
+* [Technical Improvement Roadmap (`docs/improvements.md`)](docs/improvements.md)
 
 

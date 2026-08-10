@@ -24,6 +24,7 @@ git checkout master && git merge --no-ff hotfix/1.0.1 && git push            # f
 - Merge with `--no-ff` to preserve branch history
 - Run tests before merging; CI must pass
 - Tag releases on `master`: `git tag -a v1.0.0 -m "release" && git push --tags`
+- Always switch to a suitable `feature/*` branch (or create one off `develop`) before running `git add`, `git commit`, and `git push`; NEVER commit or push directly to `master`.
 
 ## Do Not
 - Push directly to `master` or `develop` without a PR
