@@ -400,6 +400,21 @@ export const api = {
     );
   },
 
+  recordAuthVerdict(
+    tradeId: string,
+    payload: { verdict: 'PASS' | 'FAIL'; notes?: string; photoHashes?: string[] },
+    token?: string,
+  ): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        token,
+      },
+    );
+  },
+
   getPassportBySerial(serial: string): Promise<PassportResponse> {
     return request<PassportResponse>(
       `/passport/by-serial/${encodeURIComponent(serial)}`,
