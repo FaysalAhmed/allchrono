@@ -131,7 +131,7 @@ function AuthenticatorDashboard() {
                         </span>
                       </div>
                       <h3 className="font-medium text-slate-900">
-                        {trade.watch ? `${trade.watch.brand} ${trade.watch.model}` : `Watch ID: ${trade.watchId}`}
+                        {trade.watch ? `${trade.watch.brand} ${trade.watch.model}` : 'Watch Inspection'}
                       </h3>
                       {trade.watch && (
                         <p className="text-xs text-slate-600">
@@ -265,7 +265,7 @@ function AuthenticatorDashboard() {
                       {trade.id.slice(0, 8)}...
                     </span>
                     <h4 className="font-medium text-slate-900">
-                      {trade.watch ? `${trade.watch.brand} ${trade.watch.model}` : `Watch ${trade.watchId}`}
+                      {trade.watch ? `${trade.watch.brand} ${trade.watch.model}` : 'Watch Inspection'}
                     </h4>
                   </div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
@@ -283,7 +283,7 @@ function AuthenticatorDashboard() {
 
 export default function AuthenticatorPage() {
   return (
-    <RequireAuth allowedRoles={['AUTHENTICATOR', 'ADMIN']}>
+    <RequireAuth>
       <AuthenticatorDashboard />
     </RequireAuth>
   );
