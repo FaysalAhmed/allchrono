@@ -85,5 +85,7 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 ---
 
 ## 📄 Documentation Links
+* [Human-Readable Watch Slugs & Routing Architecture (`docs/human-readable-watch-urls.md`)](docs/human-readable-watch-urls.md)
 * [Architecture Decision Records (`docs/adr/`)](docs/adr/)
 * [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
+
