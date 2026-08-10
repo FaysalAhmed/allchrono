@@ -328,9 +328,10 @@ export const api = {
   },
 
   listTrades(token?: string): Promise<SellerTradeProjection[]> {
-    return request<{ data: SellerTradeProjection[] }>('/trades', { token }).then(
-      (res) => res.data,
-    );
+    return request<SellerTradeProjection[] | { data: SellerTradeProjection[] }>(
+      '/trades',
+      { token },
+    ).then((res) => (Array.isArray(res) ? res : res?.data ?? []));
   },
 
   getTrade(id: string, token?: string): Promise<Trade> {

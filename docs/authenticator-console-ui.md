@@ -70,10 +70,25 @@ Guarded using `<RequireAuth allowedRoles={['AUTHENTICATOR', 'ADMIN']}>`.
 
 ---
 
-## 🔑 Login Credentials for Authenticators
-
-To test the Authenticator Console UI locally or via API:
-* **Route**: `http://localhost:3000/authenticator` (or `/login`)
-* **Email**: `authenticator@allchrono.dev`
-* **Password**: `password123`
 * **Role**: `AUTHENTICATOR`
+
+---
+
+## 🛠️ Data Handling & Resilience Fixes
+
+### 1. Robust API Payload Unwrapping (`api.listTrades`)
+The backend `GET /trades` endpoint returns a raw JSON array `Trade[]` rather than an object envelope `{ data: Trade[] }`.
+To prevent client-side runtime errors (`TypeError: Cannot read properties of undefined (reading 'filter')`), `api.listTrades()` was updated to handle both raw array and object envelope responses:
+```typescript
+listTrades(token?: string): Promise<SellerTradeProjection[]> {
+  return request<SellerTradeProjection[] | { data: SellerTradeProjection[] }>(
+    '/trades',
+    { token },
+  ).then((res) => (Array.isArray(res) ? res : res?.data ?? []));
+}
+```
+
+### 2. Token Synchronization & Render Safety (`authenticator/page.tsx`)
+* **Token Retrieval**: Updated token resolution to use `getAuthToken()` from `@/lib/api` (which targets `allchrono.token` in `localStorage`), aligning with authentication session management.
+* **Defensive Rendering**: Secured trade array filtering with fallback checks `(trades || []).filter(...)` to guarantee the UI remains resilient during initial data fetch or network failures.
+

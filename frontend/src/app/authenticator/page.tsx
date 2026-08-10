@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { RequireAuth } from '@/components/RequireAuth';
-import { api, type Trade } from '@/lib/api';
+import { api, getAuthToken, type Trade } from '@/lib/api';
 
 function AuthenticatorDashboard() {
   const [trades, setTrades] = useState<Trade[]>([]);
@@ -17,11 +17,12 @@ function AuthenticatorDashboard() {
   const fetchTrades = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token') ?? undefined;
+      const token = getAuthToken() ?? undefined;
       const data = await api.listTrades(token);
-      setTrades(data as unknown as Trade[]);
+      setTrades(Array.isArray(data) ? (data as unknown as Trade[]) : []);
     } catch {
       setFeedback({ type: 'error', message: 'Failed to load trades.' });
+      setTrades([]);
     } finally {
       setLoading(false);
     }
@@ -38,7 +39,7 @@ function AuthenticatorDashboard() {
     try {
       setSubmitting(true);
       setFeedback(null);
-      const token = localStorage.getItem('token') ?? undefined;
+      const token = getAuthToken() ?? undefined;
       const parsedHashes = photoHashes
         .split(',')
         .map((h) => h.trim())
@@ -72,8 +73,8 @@ function AuthenticatorDashboard() {
     }
   };
 
-  const pendingTrades = trades.filter((t) => t.state === 'PENDING_AUTH');
-  const otherTrades = trades.filter((t) => t.state !== 'PENDING_AUTH');
+  const pendingTrades = (trades || []).filter((t) => t?.state === 'PENDING_AUTH');
+  const otherTrades = (trades || []).filter((t) => t?.state !== 'PENDING_AUTH');
 
   return (
     <div className="space-y-8">
