@@ -65,6 +65,12 @@ const SEED_USERS = [
     lastName: 'Haddad',
     roles: ['AUTHENTICATOR'],
   },
+  {
+    email: 'admin@allchrono.dev',
+    firstName: 'Theo',
+    lastName: 'Moreau',
+    roles: ['ADMIN'],
+  },
 ];
 
 const SEED_WATCHES = [
@@ -378,7 +384,9 @@ async function main() {
 
 main()
   .then(async () => {
-    console.log('Seed completed: 1 seller, 1 buyer, 1 authenticator, 3 watches.');
+    console.log(
+      'Seed completed: 1 seller, 1 buyer, 1 authenticator, 1 admin, 3 watches.',
+    );
     await prisma.$disconnect();
   })
   .catch(async (error) => {

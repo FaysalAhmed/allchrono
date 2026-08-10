@@ -42,7 +42,6 @@ export class TradingService {
     if (!buyerId) {
       throw new UnauthorizedException('Authentication required');
     }
-
     const watch = await this.prisma.watch.findUnique({
       where: { id: dto.watchId },
       select: {
@@ -79,7 +78,7 @@ export class TradingService {
       include: TRADE_INCLUDE,
     });
 
-    return formatTradeProjection(trade, this.userId(user));
+    return formatTradeProjection(trade, this.userId(user), this.isAdmin(user));
   }
 
   async listForUser(user: AuthenticatedUser) {
@@ -88,15 +87,16 @@ export class TradingService {
       throw new UnauthorizedException('Authentication required');
     }
 
+    const asAdmin = this.isAdmin(user);
     const trades = await this.prisma.trade.findMany({
-      where: { OR: [{ sellerId: id }, { buyerId: id }] },
+      where: asAdmin ? undefined : { OR: [{ sellerId: id }, { buyerId: id }] },
       orderBy: { createdAt: 'desc' },
       include: TRADE_INCLUDE,
     });
 
     return {
       data: trades.map((trade) =>
-        formatTradeProjection(trade, this.userId(user)),
+        formatTradeProjection(trade, this.userId(user), asAdmin),
       ),
     };
   }
@@ -104,7 +104,11 @@ export class TradingService {
   async getById(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.getTrade(tradeId);
     this.assertParticipant(trade, user);
-    return formatTradeProjection(trade, this.userId(user));
+    return formatTradeProjection(
+      trade,
+      this.userId(user),
+      this.isAdmin(user),
+    );
   }
 
   async submitForAuth(tradeId: string, user: AuthenticatedUser) {
@@ -265,6 +269,9 @@ export class TradingService {
     if (!id) {
       throw new UnauthorizedException('Authentication required');
     }
+    if (this.isAdmin(user)) {
+      return;
+    }
     if (id !== trade.sellerId && id !== trade.buyerId) {
       throw new ForbiddenException(
         'Access to this trade is restricted to the buyer and seller',
@@ -294,5 +301,9 @@ export class TradingService {
 
   private userId(user: AuthenticatedUser): string | undefined {
     return user?.sub ?? user?.id;
+  }
+
+  private isAdmin(user: AuthenticatedUser): boolean {
+    return (user.roles ?? []).includes('ADMIN') || user.role === 'ADMIN';
   }
 }

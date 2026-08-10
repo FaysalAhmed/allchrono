@@ -9,6 +9,7 @@ const DEMO_ACCOUNTS: Array<{ label: string; email: string }> = [
   { label: 'Seller', email: 'seller@allchrono.dev' },
   { label: 'Buyer', email: 'buyer@allchrono.dev' },
   { label: 'Authenticator', email: 'authenticator@allchrono.dev' },
+  { label: 'Admin', email: 'admin@allchrono.dev' },
 ];
 
 const DEMO_PASSWORD = 'password123';
@@ -24,7 +25,11 @@ export default function LoginForm({ next }: { next?: string }) {
     setAuthToken(res.token);
     setAuthUser(res.user);
     const roles = Array.isArray(res.user.roles) ? res.user.roles : [];
-    const destination = roles.includes('SELLER') ? '/seller' : '/';
+    const destination = roles.includes('ADMIN')
+      ? '/admin'
+      : roles.includes('SELLER')
+        ? '/seller'
+        : '/';
     router.push(next ?? destination);
     router.refresh();
   };

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AuthStatus } from './AuthStatus';
+import AdminNavLink from './AdminNavLink';
 
 const NAV_LINKS = [
   { href: '/', label: 'Catalogue' },
@@ -23,6 +24,7 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
+          <AdminNavLink />
           <AuthStatus />
         </nav>
       </div>
