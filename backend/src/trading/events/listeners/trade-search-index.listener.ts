@@ -4,7 +4,7 @@ import {
   TradeCreatedEvent,
   TradeStateChangedEvent,
   TradeReleasedEvent,
-} from '../events/trade.events';
+} from '../trade.events';
 
 @Injectable()
 export class TradeSearchIndexListener {

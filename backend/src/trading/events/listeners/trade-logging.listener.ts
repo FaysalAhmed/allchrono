@@ -13,7 +13,7 @@ import {
   TradeCancelledEvent,
   TradeExpiredEvent,
   TradeLostInTransitEvent,
-} from '../events/trade.events';
+} from '../trade.events';
 
 @Injectable()
 export class TradeLoggingListener {
