@@ -85,5 +85,7 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 ---
 
 ## 📄 Documentation Links
+* [Removal of Quick Demo Login UI (`docs/remove-quick-demo-login.md`)](docs/remove-quick-demo-login.md)
 * [Architecture Decision Records (`docs/adr/`)](docs/adr/)
 * [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
+
