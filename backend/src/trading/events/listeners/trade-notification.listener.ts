@@ -5,7 +5,7 @@ import {
   TradeReleasedEvent,
   TradeDisputedEvent,
   TradeRefundedEvent,
-} from '../events/trade.events';
+} from '../trade.events';
 
 @Injectable()
 export class TradeNotificationListener {

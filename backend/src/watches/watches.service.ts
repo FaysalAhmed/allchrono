@@ -13,6 +13,16 @@ import { TradeState } from '../trading/enums/trade-state.enum';
 import { TERMINAL_TRADE_STATES } from '../trading/domain/trade-state-machine';
 import { AuthenticatedUser } from '../identity/types/auth-user';
 
+export function generateWatchSlug(
+  brand: string,
+  model: string,
+  referenceNumber: string,
+): string {
+  return `${brand}-${model}-${referenceNumber}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 const WATCH_DETAILS_INCLUDE = {
   passport: true,
   seller: { select: { id: true, firstName: true, lastName: true } },
@@ -99,11 +109,35 @@ export class WatchesService {
     };
   }
 
-  async findOne(id: string) {
-    const watch = await this.prisma.watch.findUnique({
-      where: { id },
+  async findOne(identifier: string) {
+    const isUuid =
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+        identifier,
+      );
+
+    let watch = await this.prisma.watch.findFirst({
+      where: isUuid
+        ? { id: identifier }
+        : {
+            OR: [
+              { referenceNumber: { equals: identifier, mode: 'insensitive' } },
+              { serialNumber: { equals: identifier, mode: 'insensitive' } },
+            ],
+          },
       include: WATCH_DETAILS_INCLUDE,
     });
+
+    if (!watch && !isUuid) {
+      const all = await this.prisma.watch.findMany({
+        include: WATCH_DETAILS_INCLUDE,
+      });
+      watch =
+        all.find(
+          (w) =>
+            generateWatchSlug(w.brand, w.model, w.referenceNumber) ===
+            identifier.toLowerCase(),
+        ) ?? null;
+    }
 
     if (!watch) {
       throw new NotFoundException('Watch not found');
@@ -112,9 +146,21 @@ export class WatchesService {
     return this.formatWatch(watch);
   }
 
-  async getAvailability(id: string) {
-    const watch = await this.prisma.watch.findUnique({
-      where: { id },
+  async getAvailability(identifier: string) {
+    const isUuid =
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+        identifier,
+      );
+
+    const watch = await this.prisma.watch.findFirst({
+      where: isUuid
+        ? { id: identifier }
+        : {
+            OR: [
+              { referenceNumber: { equals: identifier, mode: 'insensitive' } },
+              { serialNumber: { equals: identifier, mode: 'insensitive' } },
+            ],
+          },
       include: { trades: { select: { state: true } } },
     });
 
@@ -175,6 +221,7 @@ export class WatchesService {
 
     return {
       id: watch.id,
+      slug: generateWatchSlug(watch.brand, watch.model, watch.referenceNumber),
       referenceNumber: watch.referenceNumber,
       brand: watch.brand,
       model: watch.model,

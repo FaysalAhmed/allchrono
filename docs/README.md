@@ -11,6 +11,12 @@ docs/
 ├── README.md                           <-- (Master Documentation Portal - You are here)
 ├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
 ├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
+├── project-overview.md                 <-- Comprehensive System Overview & Features
+├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
+├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
+├── authenticator-console-ui.md        <-- Authenticator Console & Verification Workflow
+├── remove-quick-demo-login.md          <-- Removal of Quick Demo Login UI Guide
+├── human-readable-watch-urls.md        <-- Human-Readable Watch Slugs & Routing Architecture
 │
 ├── adr/                                <-- Architectural Decision Records (ADRs)
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
@@ -21,26 +27,31 @@ docs/
 │   ├── architecture-evaluation.md      <-- Comprehensive Architectural Evaluation & DDD Reflection
 │   ├── trade-state-machine.md          <-- 14-State Machine Specification & Mermaid Diagrams
 │   ├── idempotent-escrow-funding.md    <-- Idempotency Protection & SHA-256 Hashing Specification
-│   └── passport-ledger-architecture.md  <-- Cryptographic SHA-256 Passport Ledger Specification
-
+│   ├── passport-ledger-architecture.md  <-- Cryptographic SHA-256 Passport Ledger Specification
+│   └── redis-integration-proposal.md   <-- Redis Caching, Idempotency Locks & Pub/Sub Blueprint
 │
 └── interview/                          <-- Final Interview & Code Walkthrough Guides
-    └── interview-preparation.md        <-- Master Interview Prep, Q&A, and Tradeoff Guide
+    ├── interview-preparation.md        <-- Master Technical Interview Preparation Guide
+    └── senior-engineer-interview-questions.md <-- Senior Engineer Q&A & Architecture Reflections
 ```
 
 ---
 
 ## 🚀 Quick Navigation
 
-### 1. 🏁 Primary Deliverables
+### 1. 🏁 Primary Deliverables & Overview
 * **[Project Walkthrough](walkthrough.md)** — Core walkthrough covering state machine transitions, idempotency design, and system tradeoffs.
 * **[Supplementary System Documentation](supplementary-documentation.md)** — Consolidated end-to-end documentation including SRS, SAD, API reference, and domain models.
+* **[Project Overview](project-overview.md)** — System architecture summary and functional domain features.
+* **[Authenticator Console Workflow](authenticator-console-ui.md)** — Authenticator Console UI and verdict submission lifecycle.
+* **[Human-Readable Watch Slugs](human-readable-watch-urls.md)** — Watch slug generation and dual UUID/slug URL routing.
+* **[Removal of Quick Demo Login](remove-quick-demo-login.md)** — Security refactoring and removal of demo login UI shortcuts.
 
 ---
 
 ### 2. 🏛️ Architectural Decision Records (ADRs)
 * **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM/MikroORM.
-* **[ADR 002: State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
+* **[ADR 002: Synchronous Aggregate State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
 * **[ADR 003: Passport Ledger](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chains vs. Blockchain tooling.
 
 ---
@@ -52,8 +63,8 @@ docs/
 * **[Cryptographic Passport Ledger Specification](architecture/passport-ledger-architecture.md)** — Deep-dive into SHA-256 hash chains, raw PostgreSQL append-only SQL triggers, anti-fork indexes, and $O(N)$ read verification.
 * **[Redis Integration Architecture & Proposal](architecture/redis-integration-proposal.md)** — Step-by-step blueprint for Redis container setup, $O(1)$ passport read-caching, Redlock idempotency locks, and pub/sub event streaming.
 
-
 ---
 
-### 4. 🎯 Final Interview Preparation
+### 4. 🎯 Technical Interview Preparation
 * **[Master Interview Preparation Guide](interview/interview-preparation.md)** — 30-second pitch, deep-dive code walkthroughs, 5 honest engineering tradeoffs, PostgreSQL database invariants, and model Q&A answers.
+* **[Senior Software Engineer Interview Q&A](interview/senior-engineer-interview-questions.md)** — Comprehensive interview questions, answers, and technical system reflections.
