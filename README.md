@@ -33,6 +33,7 @@ docker compose exec backend npm run seed
 | **Seller** | `seller@allchrono.dev` | `password123` |
 | **Buyer** | `buyer@allchrono.dev` | `password123` |
 | **Authenticator** | `authenticator@allchrono.dev` | `password123` |
+| **Admin** | `admin@allchrono.dev` | `password123` |
 
 ### Seeded Watches & Trade States
 1. **Rolex Submariner 126610LN**: `DRAFT` state (no active trade, unauthenticated).
