@@ -16,7 +16,11 @@ export default function LoginForm({ next }: { next?: string }) {
     setAuthToken(res.token);
     setAuthUser(res.user);
     const roles = Array.isArray(res.user.roles) ? res.user.roles : [];
-    const destination = roles.includes('SELLER') ? '/seller' : '/';
+    const destination = roles.includes('ADMIN')
+      ? '/admin'
+      : roles.includes('SELLER')
+        ? '/seller'
+        : '/';
     router.push(next ?? destination);
     router.refresh();
   };

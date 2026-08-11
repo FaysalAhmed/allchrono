@@ -136,7 +136,7 @@ export interface Trade {
   createdAt: string;
   updatedAt: string;
   authReport: AuthReport | null;
-  projection?: 'SELLER' | 'BUYER';
+  projection?: 'SELLER' | 'BUYER' | 'ADMIN';
   commission?: number;
   netPayout?: number;
   shipmentSlaDeadline?: string | null;
@@ -389,6 +389,41 @@ export const api = {
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/release`,
       { method: 'POST' },
+    );
+  },
+
+  refundPreShip(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/refund-pre-ship`,
+      { method: 'POST' },
+    );
+  },
+
+  markDelivered(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/mark-delivered`,
+      { method: 'POST' },
+    );
+  },
+
+  refundPostDelivery(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/refund-post-delivery`,
+      { method: 'POST' },
+    );
+  },
+
+  recordAuthVerdict(
+    tradeId: string,
+    verdict: 'PASS' | 'FAIL' | 'INCONCLUSIVE',
+    notes?: string,
+  ): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ verdict, notes }),
+      },
     );
   },
 

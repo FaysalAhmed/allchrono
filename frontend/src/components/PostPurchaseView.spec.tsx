@@ -142,4 +142,99 @@ describe('PostPurchaseView', () => {
       screen.queryByRole('button', { name: 'Raise dispute' }),
     ).not.toBeInTheDocument();
   });
+
+  it('refunds the escrow before shipment from ESCROW_FUNDED', async () => {
+    jest.spyOn(api, 'refundPreShip').mockResolvedValue(
+      makeTrade({ state: 'REFUNDED_PRE_SHIP' }),
+    );
+    const user = userEvent.setup();
+
+    render(
+      <PostPurchaseView
+        trade={makeTrade({
+          state: 'ESCROW_FUNDED',
+          trackingNumber: null,
+          shippedAt: null,
+          deliveredAt: null,
+        })}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Request refund before shipment' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm refund' }));
+
+    await waitFor(() =>
+      expect(api.refundPreShip).toHaveBeenCalledWith('trade-1'),
+    );
+    expect(onUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'REFUNDED_PRE_SHIP' }),
+    );
+  });
+
+  it('does not offer release while escrow is funded or shipped', () => {
+    render(
+      <PostPurchaseView
+        trade={makeTrade({
+          state: 'ESCROW_FUNDED',
+          trackingNumber: null,
+          shippedAt: null,
+          deliveredAt: null,
+        })}
+        onUpdated={onUpdated}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Release to seller' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows tracking and no release while in transit', () => {
+    render(
+      <PostPurchaseView
+        trade={makeTrade({
+          state: 'SHIPPED',
+          trackingNumber: 'TRK-1',
+          shippedAt: '2026-01-02T00:00:00.000Z',
+          deliveredAt: null,
+        })}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    expect(screen.getByText('TRK-1')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Release to seller' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Raise dispute' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lets the buyer release a disputed trade', async () => {
+    jest.spyOn(api, 'release').mockResolvedValue(
+      makeTrade({ state: 'RELEASED' }),
+    );
+    const user = userEvent.setup();
+
+    render(
+      <PostPurchaseView
+        trade={makeTrade({
+          state: 'DISPUTED',
+          disputeReason: 'not as described',
+        })}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    expect(screen.getByText('not as described')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Release to seller' }));
+
+    await waitFor(() => expect(api.release).toHaveBeenCalledWith('trade-1'));
+    expect(onUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'RELEASED' }),
+    );
+  });
 });
