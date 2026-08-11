@@ -58,7 +58,11 @@ describe('Trade lifecycle (e2e)', () => {
     await prisma.user.deleteMany({
       where: {
         email: {
-          in: ['seller-e2e@test.com', 'buyer-e2e@test.com', 'auth-e2e@test.com'],
+          in: [
+            'seller-e2e@test.com',
+            'buyer-e2e@test.com',
+            'auth-e2e@test.com',
+          ],
         },
       },
     });
@@ -143,9 +147,25 @@ describe('Trade lifecycle (e2e)', () => {
       await prisma.trade.deleteMany({ where: { id: { in: tradeIds } } });
     }
     await prisma.watch.delete({ where: { id: watchId } });
-    await prisma.passport.delete({ where: { id: (await prisma.watch.findUnique({ where: { id: watchId } }))?.passportId || '' } }).catch(() => {});
+    await prisma.passport
+      .delete({
+        where: {
+          id:
+            (await prisma.watch.findUnique({ where: { id: watchId } }))
+              ?.passportId || '',
+        },
+      })
+      .catch(() => {});
     await prisma.user.deleteMany({
-      where: { email: { in: ['seller-e2e@test.com', 'buyer-e2e@test.com', 'auth-e2e@test.com'] } },
+      where: {
+        email: {
+          in: [
+            'seller-e2e@test.com',
+            'buyer-e2e@test.com',
+            'auth-e2e@test.com',
+          ],
+        },
+      },
     });
     await app.close();
   });
@@ -157,7 +177,7 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ watchId })
       .expect(201);
 
-    expect(res.body).toMatchObject({
+    expect(res.body.data).toMatchObject({
       state: 'DRAFT',
       watch: { id: watchId },
       seller: { id: sellerId },
@@ -166,10 +186,10 @@ describe('Trade lifecycle (e2e)', () => {
       projection: 'BUYER',
     });
     // The buyer projection must not expose the seller's commission/payout.
-    expect(res.body.commission).toBeUndefined();
-    expect(res.body.netPayout).toBeUndefined();
+    expect(res.body.data.commission).toBeUndefined();
+    expect(res.body.data.netPayout).toBeUndefined();
 
-    const tradeId = res.body.id;
+    const tradeId = res.body.data.id;
     (global as any).__tradeId = tradeId;
   });
 
@@ -180,7 +200,7 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${sellerToken}`)
       .expect(201);
 
-    expect(res.body.state).toBe('PENDING_AUTH');
+    expect(res.body.data.state).toBe('PENDING_AUTH');
   });
 
   it('POST /trades/:id/authentication-verdict PASS moves to AUTH_PASSED', async () => {
@@ -191,9 +211,9 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ verdict: 'PASS', notes: 'Looks good', photoHashes: [] })
       .expect(201);
 
-    expect(res.body.state).toBe('AUTH_PASSED');
-    expect(res.body.authReport).toBeDefined();
-    expect(res.body.authReport.verdict).toBe('PASS');
+    expect(res.body.data.state).toBe('AUTH_PASSED');
+    expect(res.body.data.authReport).toBeDefined();
+    expect(res.body.data.authReport.verdict).toBe('PASS');
   });
 
   it('POST /trades/:id/fund-escrow moves to ESCROW_FUNDED', async () => {
@@ -205,9 +225,9 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ amount: 10000 })
       .expect(201);
 
-    expect(res.body.state).toBe('ESCROW_FUNDED');
-    expect(res.body.buyerFundedAmount).toBe(10000);
-    expect(res.body.shipmentSlaDeadline).toBeUndefined();
+    expect(res.body.data.state).toBe('ESCROW_FUNDED');
+    expect(res.body.data.buyerFundedAmount).toBe(10000);
+    expect(res.body.data.shipmentSlaDeadline).toBeUndefined();
   });
 
   it('POST /trades/:id/fund-escrow is idempotent on same key + body', async () => {
@@ -219,7 +239,7 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ amount: 10000 })
       .expect(200);
 
-    expect(res.body.state).toBe('ESCROW_FUNDED');
+    expect(res.body.data.state).toBe('ESCROW_FUNDED');
   });
 
   it('POST /trades/:id/fund-escrow returns 409 on same key + different body', async () => {
@@ -240,9 +260,9 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ trackingNumber: 'TRK-12345' })
       .expect(201);
 
-    expect(res.body.state).toBe('SHIPPED');
-    expect(res.body.trackingNumber).toBe('TRK-12345');
-    expect(res.body.shippedAt).toBeDefined();
+    expect(res.body.data.state).toBe('SHIPPED');
+    expect(res.body.data.trackingNumber).toBe('TRK-12345');
+    expect(res.body.data.shippedAt).toBeDefined();
   });
 
   it('POST /trades/:id/mark-delivered moves to DELIVERED', async () => {
@@ -252,9 +272,9 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(201);
 
-    expect(res.body.state).toBe('DELIVERED');
-    expect(res.body.deliveredAt).toBeDefined();
-    expect(res.body.disputeDeadline).toBeUndefined();
+    expect(res.body.data.state).toBe('DELIVERED');
+    expect(res.body.data.deliveredAt).toBeDefined();
+    expect(res.body.data.disputeDeadline).toBeUndefined();
   });
 
   it('POST /trades/:id/release moves to RELEASED', async () => {
@@ -264,8 +284,8 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${buyerToken}`)
       .expect(201);
 
-    expect(res.body.state).toBe('RELEASED');
-    expect(res.body.releasedAt).toBeDefined();
+    expect(res.body.data.state).toBe('RELEASED');
+    expect(res.body.data.releasedAt).toBeDefined();
   });
 
   it('GET /trades/:id returns seller projection with net payout and commission', async () => {
@@ -275,11 +295,11 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${sellerToken}`)
       .expect(200);
 
-    expect(res.body.projection).toBe('SELLER');
-    expect(res.body.netPayout).toBe(9300);
-    expect(res.body.commission).toBe(700);
-    expect(res.body.shipmentSlaDeadline).toBeDefined();
-    expect(res.body.buyerFundedAmount).toBeUndefined();
+    expect(res.body.data.projection).toBe('SELLER');
+    expect(res.body.data.netPayout).toBe(9300);
+    expect(res.body.data.commission).toBe(700);
+    expect(res.body.data.shipmentSlaDeadline).toBeDefined();
+    expect(res.body.data.buyerFundedAmount).toBeUndefined();
   });
 
   it('GET /trades/:id returns buyer projection with funded amount and dispute deadline', async () => {
@@ -289,11 +309,11 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${buyerToken}`)
       .expect(200);
 
-    expect(res.body.projection).toBe('BUYER');
-    expect(res.body.buyerFundedAmount).toBe(10000);
-    expect(res.body.disputeDeadline).toBeDefined();
-    expect(res.body.netPayout).toBeUndefined();
-    expect(res.body.commission).toBeUndefined();
+    expect(res.body.data.projection).toBe('BUYER');
+    expect(res.body.data.buyerFundedAmount).toBe(10000);
+    expect(res.body.data.disputeDeadline).toBeDefined();
+    expect(res.body.data.netPayout).toBeUndefined();
+    expect(res.body.data.commission).toBeUndefined();
   });
 
   it('POST /trades/:id/dispute moves to DISPUTED', async () => {
@@ -317,8 +337,8 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ reason: 'Watch arrived damaged' })
       .expect(201);
 
-    expect(res.body.state).toBe('DISPUTED');
-    expect(res.body.disputeReason).toBe('Watch arrived damaged');
+    expect(res.body.data.state).toBe('DISPUTED');
+    expect(res.body.data.disputeReason).toBe('Watch arrived damaged');
 
     await prisma.trade.delete({ where: { id: trade.id } });
   });

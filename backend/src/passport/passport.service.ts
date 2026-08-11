@@ -1,3 +1,27 @@
+/**
+ * Passport ledger service — append-only hash chain with read-time verification.
+ *
+ * Why verify the chain on read instead of at write time:
+ *
+ * 1. **Simplicity.** Write path stays fast: append the entry, compute its hash,
+ *    link it to the previous tail. No need to traverse the entire chain or
+ *    maintain a running Merkle root on every insert.
+ * 2. **Tamper detection without immutability.** The database trigger blocks
+ *    UPDATE/DELETE at the SQL level, but a superuser or a corrupted backup
+ *    could still modify rows. Re-verifying the full chain on every read means
+ *    tampering is detected at the application layer without requiring
+ *    write-time consensus.
+ * 3. **Known tradeoff accepted.** Verification is O(n) in the number of
+ *    entries. For the exercise scope this is acceptable. In production we
+ *    would add a materialized path or cached chain hash to short-circuit
+ *    verification for long-lived passports.
+ *
+ * The public `GET /passport/by-serial/:serial` endpoint returns `verified:
+ * false` for any tampered or forked chain without throwing, so clients can
+ * render a warning rather than a 500.
+ *
+ * @see {@link PassportSigner} for the SHA-256 canonicalization logic.
+ */
 import {
   BadRequestException,
   ConflictException,
