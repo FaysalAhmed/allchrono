@@ -27,14 +27,8 @@ ALTER TABLE "ledger_entries" DROP CONSTRAINT "ledger_entries_passportId_fkey";
 
 ALTER TABLE "ledger_entries" ADD CONSTRAINT "ledger_entries_passportId_fkey" FOREIGN KEY ("passportId") REFERENCES "passports"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Append-only trigger
-CREATE OR REPLACE FUNCTION prevent_ledger_entries_mutation()
-RETURNS TRIGGER AS $$
-BEGIN
-    RAISE EXCEPTION 'ledger_entries is append-only: UPDATE and DELETE are not permitted';
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_ledger_entries_append_only
-BEFORE UPDATE OR DELETE ON "ledger_entries"
-FOR EACH ROW EXECUTE FUNCTION prevent_ledger_entries_mutation();
+-- The append-only trigger and its function are already created by the
+-- `20260806120000_ledger_append_only_trigger` migration, which runs before
+-- this one (same timestamp, lexicographically earlier folder name). Re-creating
+-- them here fails with a duplicate-object error (P3009) on fresh databases, so
+-- they are intentionally omitted.
