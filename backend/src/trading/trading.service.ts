@@ -1,48 +1,47 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
 import { MarkShippedDto } from './dto/mark-shipped.dto';
 import { RecordVerdictDto } from './dto/record-verdict.dto';
 import { DisputeDto } from './dto/dispute.dto';
-import { AuthVerdict } from './enums/auth-verdict.enum';
 import { TradeState } from './enums/trade-state.enum';
-import {
-  TERMINAL_TRADE_STATES,
-  TradeStateMachine,
-} from './domain/trade-state-machine';
-import { computeCommission, computeNetPayout } from './domain/commission';
 import {
   formatTradeProjection,
   TRADE_INCLUDE,
   TradeWithRelations,
 } from './domain/trade-projection';
+import {
+  EscrowAmountMismatchException,
+  InvalidTradeTransitionException,
+  TradeNotFundedException,
+  WatchAlreadyHasActiveTradeException,
+} from './domain/trade-exceptions';
+import { Watch } from './domain/watch';
+import { TradeApplicationService } from './trade-application.service';
 import { AuthenticatedUser } from '../identity/types/auth-user';
-
-const DISPUTE_WINDOW_DAYS = 14;
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
 
 @Injectable()
 export class TradingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+    private readonly tradeApp: TradeApplicationService,
+  ) {}
 
   async create(dto: CreateTradeDto, user: AuthenticatedUser) {
     const buyerId = this.userId(user);
     if (!buyerId) {
       throw new UnauthorizedException('Authentication required');
     }
-    const watch = await this.prisma.watch.findUnique({
+    const watchRecord = await this.prisma.watch.findUnique({
       where: { id: dto.watchId },
       select: {
         id: true,
@@ -52,33 +51,35 @@ export class TradingService {
       },
     });
 
-    if (!watch) {
+    if (!watchRecord) {
       throw new NotFoundException('Watch not found');
     }
 
-    const hasActiveTrade = watch.trades.some((trade) =>
-      this.isNonTerminal(trade.state),
-    );
-    if (hasActiveTrade) {
-      throw new ConflictException('Watch already has an active trade');
+    try {
+      const watch = Watch.fromRecord({
+        id: watchRecord.id,
+        sellerId: watchRecord.sellerId,
+        trades: watchRecord.trades.map((t: { state: string }) => ({
+          state: t.state as TradeState,
+        })),
+      });
+      watch.assertNoActiveTrade();
+    } catch (err) {
+      throw this.translateDomainError(err);
     }
 
-    const grossPrice = Number(watch.askingPrice);
-
-    const trade = await this.prisma.trade.create({
-      data: {
-        watchId: dto.watchId,
-        sellerId: watch.sellerId,
-        buyerId,
-        state: TradeState.DRAFT,
-        grossPrice,
-        commission: computeCommission(grossPrice),
-        netPayout: computeNetPayout(grossPrice),
-      },
-      include: TRADE_INCLUDE,
+    const created = await this.tradeApp.createDraft({
+      watchId: dto.watchId,
+      sellerId: watchRecord.sellerId,
+      buyerId,
+      grossPrice: Number(watchRecord.askingPrice),
     });
 
-    return formatTradeProjection(trade, this.userId(user), this.isAdmin(user));
+    return formatTradeProjection(
+      created,
+      this.userId(user),
+      this.isAdmin(user),
+    );
   }
 
   async listForUser(user: AuthenticatedUser) {
@@ -87,9 +88,15 @@ export class TradingService {
       throw new UnauthorizedException('Authentication required');
     }
 
+    const isAuthenticatorOrAdmin = user.roles?.some((role) =>
+      ['AUTHENTICATOR', 'ADMIN'].includes(role),
+    ) ?? false;
     const asAdmin = this.isAdmin(user);
+
     const trades = await this.prisma.trade.findMany({
-      where: asAdmin ? undefined : { OR: [{ sellerId: id }, { buyerId: id }] },
+      where: isAuthenticatorOrAdmin
+        ? undefined
+        : { OR: [{ sellerId: id }, { buyerId: id }] },
       orderBy: { createdAt: 'desc' },
       include: TRADE_INCLUDE,
     });
@@ -102,7 +109,7 @@ export class TradingService {
   }
 
   async getById(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertParticipant(trade, user);
     return formatTradeProjection(
       trade,
@@ -112,13 +119,20 @@ export class TradingService {
   }
 
   async submitForAuth(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertSeller(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.PENDING_AUTH,
-    );
-    return this.transitionAndFormat(trade, TradeState.PENDING_AUTH);
+    this.tradeApp.setCachedTrade(trade);
+    try {
+      const updated = await this.tradeApp.submitForAuth(
+        tradeId,
+        this.userId(user)!,
+      );
+      return this.tradeApp.formatTradeProjection(updated, this.userId(user));
+    } catch (err) {
+      throw this.translateDomainError(err);
+    } finally {
+      this.tradeApp.setCachedTrade(null);
+    }
   }
 
   async recordAuthVerdict(
@@ -131,29 +145,28 @@ export class TradingService {
       throw new UnauthorizedException('Authentication required');
     }
 
-    const trade = await this.getTrade(tradeId);
-    const to = this.stateForVerdict(dto.verdict);
-    TradeStateMachine.assertTransition(trade.state as TradeState, to);
+    const trade = await this.tradeApp.getTrade(tradeId);
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      await tx.authenticationReport.create({
-        data: {
-          tradeId,
-          authenticatorId,
-          verdict: dto.verdict,
-          notes: dto.notes ?? null,
-          photoHashes: dto.photoHashes ?? [],
-        },
-      });
+    if (
+      trade.sellerId === authenticatorId ||
+      trade.buyerId === authenticatorId
+    ) {
+      throw new ForbiddenException(
+        'The seller or buyer cannot act as the authenticator',
+      );
+    }
 
-      return tx.trade.update({
-        where: { id: tradeId },
-        data: { state: to },
-        include: TRADE_INCLUDE,
-      });
-    });
-
-    return formatTradeProjection(updated, this.userId(user));
+    try {
+      const updated = await this.tradeApp.recordAuthVerdict(
+        tradeId,
+        dto.verdict,
+        authenticatorId,
+        dto.notes,
+      );
+      return this.tradeApp.formatTradeProjection(updated, authenticatorId);
+    } catch (err) {
+      throw this.translateDomainError(err);
+    }
   }
 
   async markShipped(
@@ -161,104 +174,74 @@ export class TradingService {
     dto: MarkShippedDto,
     user: AuthenticatedUser,
   ) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertSeller(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.SHIPPED,
-    );
-    return this.transitionAndFormat(trade, TradeState.SHIPPED, {
-      trackingNumber: dto.trackingNumber,
-      shippedAt: new Date(),
-    });
+    this.tradeApp.setCachedTrade(trade);
+    try {
+      const updated = await this.tradeApp.markShipped(
+        tradeId,
+        dto.trackingNumber,
+        this.userId(user)!,
+      );
+      return this.tradeApp.formatTradeProjection(updated, this.userId(user));
+    } catch (err) {
+      throw this.translateDomainError(err);
+    } finally {
+      this.tradeApp.setCachedTrade(null);
+    }
   }
 
   async markDelivered(tradeId: string) {
-    const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.DELIVERED,
-    );
-    return this.transitionAndFormat(trade, TradeState.DELIVERED, {
-      deliveredAt: new Date(),
-      disputeDeadline: addDays(new Date(), DISPUTE_WINDOW_DAYS),
-    });
+    try {
+      const updated = await this.tradeApp.markDelivered(tradeId);
+      return this.tradeApp.formatTradeProjection(updated);
+    } catch (err) {
+      throw this.translateDomainError(err);
+    }
   }
 
   async dispute(tradeId: string, dto: DisputeDto, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertBuyer(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.DISPUTED,
-    );
-    return this.transitionAndFormat(trade, TradeState.DISPUTED, {
-      disputeReason: dto.reason,
-    });
+    try {
+      const updated = await this.tradeApp.dispute(
+        tradeId,
+        dto.reason,
+        this.userId(user)!,
+      );
+      return this.tradeApp.formatTradeProjection(updated, this.userId(user));
+    } catch (err) {
+      throw this.translateDomainError(err);
+    }
   }
 
   async cancel(tradeId: string, user: AuthenticatedUser) {
-    const trade = await this.getTrade(tradeId);
+    const trade = await this.tradeApp.getTrade(tradeId);
     this.assertSeller(trade, user);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.CANCELLED,
-    );
-    return this.transitionAndFormat(trade, TradeState.CANCELLED);
+    try {
+      const updated = await this.tradeApp.cancel(tradeId, this.userId(user)!);
+      return this.tradeApp.formatTradeProjection(updated, this.userId(user));
+    } catch (err) {
+      throw this.translateDomainError(err);
+    }
   }
 
   async expire(tradeId: string) {
-    const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.EXPIRED,
-    );
-    return this.transitionAndFormat(trade, TradeState.EXPIRED);
+    try {
+      const updated = await this.tradeApp.expire(tradeId);
+      return this.tradeApp.formatTradeProjection(updated);
+    } catch (err) {
+      throw this.translateDomainError(err);
+    }
   }
 
   async lostInTransit(tradeId: string) {
-    const trade = await this.getTrade(tradeId);
-    TradeStateMachine.assertTransition(
-      trade.state as TradeState,
-      TradeState.LOST_IN_TRANSIT,
-    );
-    return this.transitionAndFormat(trade, TradeState.LOST_IN_TRANSIT);
-  }
-
-  private async getTrade(tradeId: string): Promise<TradeWithRelations> {
-    const trade = await this.prisma.trade.findUnique({
-      where: { id: tradeId },
-      include: TRADE_INCLUDE,
-    });
-
-    if (!trade) {
-      throw new NotFoundException('Trade not found');
+    try {
+      const updated = await this.tradeApp.lostInTransit(tradeId);
+      return this.tradeApp.formatTradeProjection(updated);
+    } catch (err) {
+      throw this.translateDomainError(err);
     }
-
-    return trade;
-  }
-
-  private async transitionAndFormat(
-    trade: TradeWithRelations,
-    to: TradeState,
-    data: Prisma.TradeUncheckedUpdateInput = {},
-  ) {
-    const updated = await this.prisma.trade.update({
-      where: { id: trade.id },
-      data: { ...data, state: to },
-      include: TRADE_INCLUDE,
-    });
-    return formatTradeProjection(updated);
-  }
-
-  private stateForVerdict(verdict: AuthVerdict): TradeState {
-    return verdict === AuthVerdict.PASS
-      ? TradeState.AUTH_PASSED
-      : TradeState.AUTH_FAILED;
-  }
-
-  private isNonTerminal(state: string): boolean {
-    return !TERMINAL_TRADE_STATES.has(state as TradeState);
   }
 
   private assertParticipant(
@@ -297,6 +280,22 @@ export class TradingService {
     if (id !== trade.buyerId) {
       throw new ForbiddenException('Only the buyer can perform this action');
     }
+  }
+
+  private translateDomainError(err: unknown): never {
+    if (
+      err instanceof InvalidTradeTransitionException ||
+      err instanceof TradeNotFundedException
+    ) {
+      throw new ConflictException((err as Error).message);
+    }
+    if (err instanceof EscrowAmountMismatchException) {
+      throw new BadRequestException((err as Error).message);
+    }
+    if (err instanceof WatchAlreadyHasActiveTradeException) {
+      throw new ConflictException((err as Error).message);
+    }
+    throw err;
   }
 
   private userId(user: AuthenticatedUser): string | undefined {

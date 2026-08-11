@@ -8,8 +8,10 @@ import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TradeState } from '../trading/enums/trade-state.enum';
+import { TradeApplicationService } from '../trading/trade-application.service';
 import { EscrowService } from './escrow.service';
 import { canonicalHash } from './idempotency.util';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('EscrowService', () => {
   let service: EscrowService;
@@ -28,6 +30,7 @@ describe('EscrowService', () => {
     buyerRefund: { create: jest.Mock };
     $transaction: jest.Mock;
   };
+  let eventEmitter: EventEmitter2;
 
   const seller = { id: 'seller-1', firstName: 'Jane', lastName: 'Doe' };
   const buyer = { id: 'buyer-1', firstName: 'John', lastName: 'Smith' };
@@ -86,8 +89,19 @@ describe('EscrowService', () => {
       $transaction: jest.fn((fn) => fn(prisma)),
     };
 
+    eventEmitter = {
+      emit: jest.fn(),
+      on: jest.fn(),
+      once: jest.fn(),
+    } as unknown as EventEmitter2;
+
     const moduleRef = await Test.createTestingModule({
-      providers: [EscrowService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        EscrowService,
+        TradeApplicationService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: EventEmitter2, useValue: eventEmitter },
+      ],
     }).compile();
 
     service = moduleRef.get(EscrowService);
