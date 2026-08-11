@@ -439,9 +439,22 @@ export const api = {
 
   recordAuthVerdict(
     tradeId: string,
-    payload: { verdict: 'PASS' | 'FAIL'; notes?: string; photoHashes?: string[] },
-    token?: string,
+    verdictOrPayload:
+      | 'PASS'
+      | 'FAIL'
+      | 'INCONCLUSIVE'
+      | {
+          verdict: 'PASS' | 'FAIL';
+          notes?: string;
+          photoHashes?: string[];
+        },
+    notesOrToken?: string,
   ): Promise<Trade> {
+    const payload =
+      typeof verdictOrPayload === 'string'
+        ? { verdict: verdictOrPayload, notes: notesOrToken }
+        : verdictOrPayload;
+    const token = typeof verdictOrPayload === 'string' ? undefined : notesOrToken;
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
       {

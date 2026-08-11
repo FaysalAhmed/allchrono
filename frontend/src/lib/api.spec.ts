@@ -292,6 +292,72 @@ describe('api client auth', () => {
       }),
     );
   });
+
+  it('refunds escrow before shipment', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'REFUNDED_PRE_SHIP' },
+    });
+
+    const result = await api.refundPreShip('trade-1');
+
+    expect(result.state).toBe('REFUNDED_PRE_SHIP');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/refund-pre-ship$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('marks a trade as delivered (admin)', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'DELIVERED' },
+    });
+
+    const result = await api.markDelivered('trade-1');
+
+    expect(result.state).toBe('DELIVERED');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/mark-delivered$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('refunds escrow after delivery (admin)', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'REFUNDED_POST_DELIVERY' },
+    });
+
+    const result = await api.refundPostDelivery('trade-1');
+
+    expect(result.state).toBe('REFUNDED_POST_DELIVERY');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/refund-post-delivery$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('records an authentication verdict', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'AUTH_PASSED' },
+    });
+
+    await api.recordAuthVerdict('trade-1', 'PASS', 'movement authentic');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/authentication-verdict$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ verdict: 'PASS', notes: 'movement authentic' }),
+      }),
+    );
+  });
 });
 
 describe('idempotency key helpers', () => {

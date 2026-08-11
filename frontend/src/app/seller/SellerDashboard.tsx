@@ -194,8 +194,11 @@ export function SellerDashboard() {
               <tbody className="divide-y divide-slate-200">
                 {trades.map((trade) => {
                   const isPendingAuth = trade.state === 'PENDING_AUTH';
+                  const isAuthPassed = trade.state === 'AUTH_PASSED';
                   const isEscrowFunded = trade.state === 'ESCROW_FUNDED';
                   const isShipped = trade.state === 'SHIPPED';
+                  const isDelivered = trade.state === 'DELIVERED';
+                  const isDisputed = trade.state === 'DISPUTED';
                   const isAuthFailed = trade.state === 'AUTH_FAILED';
                   const isReleased = trade.state === 'RELEASED';
                   const isDraft = trade.state === 'DRAFT';
@@ -216,12 +219,16 @@ export function SellerDashboard() {
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                             isReleased
                               ? 'bg-emerald-100 text-emerald-800'
-                              : isAuthFailed
+                              : isAuthFailed || isDisputed
                               ? 'bg-red-100 text-red-800'
                               : isEscrowFunded
                               ? 'bg-blue-100 text-blue-800'
                               : isShipped
                               ? 'bg-purple-100 text-purple-800'
+                              : isDelivered
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : isAuthPassed
+                              ? 'bg-cyan-100 text-cyan-800'
                               : 'bg-amber-100 text-amber-800'
                           }`}
                         >
@@ -255,6 +262,12 @@ export function SellerDashboard() {
                           </span>
                         )}
 
+                        {isAuthPassed && (
+                          <span className="text-xs text-slate-500 italic">
+                            Authenticated — awaiting buyer escrow funding...
+                          </span>
+                        )}
+
                         {isEscrowFunded && (
                           <div className="space-y-1">
                             <button
@@ -280,6 +293,29 @@ export function SellerDashboard() {
                             <span className="font-medium text-slate-700">Tracking: </span>
                             <span className="font-mono font-semibold text-purple-700">
                               {trade.trackingNumber ?? 'N/A'}
+                            </span>
+                          </div>
+                        )}
+
+                        {isDelivered && (
+                          <div className="text-xs text-slate-600">
+                            <span className="font-semibold text-emerald-700">
+                              Delivered
+                            </span>{' '}
+                            — awaiting buyer release or dispute decision
+                          </div>
+                        )}
+
+                        {isDisputed && (
+                          <div className="text-xs text-red-700">
+                            <span className="font-semibold">Dispute raised</span>
+                            {trade.disputeReason && (
+                              <span className="block text-slate-600">
+                                “{trade.disputeReason}”
+                              </span>
+                            )}
+                            <span className="block text-slate-500">
+                              Awaiting resolution...
                             </span>
                           </div>
                         )}

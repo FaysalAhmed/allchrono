@@ -31,6 +31,7 @@ describe('TradingService', () => {
   const buyer = { id: 'buyer-1', firstName: 'John', lastName: 'Smith' };
   const sellerUser = { sub: seller.id, roles: ['SELLER'] };
   const buyerUser = { sub: buyer.id, roles: ['BUYER'] };
+  const adminUser = { sub: 'admin-1', roles: ['ADMIN'] };
 
   const makeTrade = (overrides: Record<string, unknown> = {}) => ({
     id: 'trade-1',
@@ -424,6 +425,44 @@ describe('TradingService', () => {
       await expect(
         service.getById('trade-1', { sub: 'outsider-1' }),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('lists every trade for an admin', async () => {
+      prisma.trade.findMany.mockResolvedValue([
+        makeTrade(),
+        makeTrade({ id: 'trade-2' }),
+      ]);
+
+      const result = await service.listForUser(adminUser);
+
+      expect(prisma.trade.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: undefined }),
+      );
+      expect(result.data).toHaveLength(2);
+      expect(
+        (result.data[0] as Record<string, unknown>).projection,
+      ).toBe('ADMIN');
+    });
+
+    it('lets an admin read any trade with the ADMIN projection', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({
+          state: TradeState.DELIVERED,
+          buyerFundedAmount: 10000,
+          disputeDeadline: new Date('2026-01-20T00:00:00Z'),
+          shipmentSlaDeadline: new Date('2026-01-10T00:00:00Z'),
+        }),
+      );
+
+      const result = (await service.getById(
+        'trade-1',
+        adminUser,
+      )) as Record<string, unknown>;
+
+      expect(result.projection).toBe('ADMIN');
+      expect(result.netPayout).toBe(9300);
+      expect(result.buyerFundedAmount).toBe(10000);
+      expect(result.disputeDeadline).toBeInstanceOf(Date);
     });
   });
 });
