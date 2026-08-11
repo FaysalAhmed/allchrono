@@ -395,3 +395,50 @@ In a high-throughput production environment with long passport histories, $O(N)$
   1. For passports accumulating thousands of entries, store a verified `checkpoint_hash` every 100 or 1,000 entries in a `passport_checkpoints` table.
   2. When verifying on read, `walkChain` starts from the latest trusted `checkpoint_hash` instead of walking all the way back to Genesis ($0000...0000$), reducing verification steps from $N$ to $N \pmod{100}$.
 
+---
+
+## 9. Seed Data: Deterministic & Idempotent Passport Chains
+
+📁 **Source**: [`backend/prisma/seed.js`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/prisma/seed.js)
+
+### Why the seed must be deterministic
+
+The seed writes the demo passport chains (e.g. the `Patek Philippe Nautilus` watch at `P661009` ends in `RELEASED` with a 5-entry chain). The passport ledger is **append-only** at the database level — the `BEFORE UPDATE OR DELETE` trigger means a seed run can never *repair* a polluted chain; it can only append to it. That makes **idempotency a hard requirement** for the seed:
+
+> A non-idempotent seed is worse than no seed: every `npm run seed` corrupts the demo passports further.
+
+### The bug (`verified: false` / empty passports)
+
+The original seed computed `const now = Date.now()` at module load and derived every ledger `eventId` from the run timestamp:
+
+```js
+// OLD — eventId embeds the run timestamp, so it differs on every invocation
+const eventId = `seed:${passport.id}:${entry.type}:${entry.createdAt.getTime()}`;
+```
+
+Each `npm run seed` therefore produced **brand-new eventIds**, skipped the "entry already exists" check, and **appended a fresh duplicate chain** to every seeded passport. Repeated runs left chains with duplicate/out-of-order `CREATED`, `AUTHENTICATED`, `SERVICED` entries that either failed `walkChain` verification (`verified: false`) or were missing entirely (empty passports), which made the Admin Console's *Watch Passport History* section fall back to its empty-state placeholder.
+
+### The fix
+
+1. **Fixed epoch for ledger timestamps.** A `SEED_EPOCH` constant (`Date.UTC(2026, 7, 1)`) now backs every passport entry's `createdAt` and payload timestamp. Trade/SLA fields still use `now` so demo SLAs look fresh at seed time, but ledger content is byte-for-byte reproducible across runs.
+
+2. **Timestamp-free eventIds.** Each seed entry is keyed by `seed:${passport.id}:${entry.type}` (entry types are unique within each watch spec), so the idempotency check in `main()` reliably matches on every run:
+
+```js
+// NEW — deterministic, so re-runs skip existing entries instead of appending
+const eventId = `seed:${passport.id}:${entry.type}`;
+```
+
+Result: two consecutive seed runs produce **exactly the same 9 ledger rows** (1 + 3 + 5 for the three watches) with identical `eventId`s and fully verified hash chains, instead of the old behaviour which grew the ledger to 18, 27, … rows.
+
+### Repairing a polluted database
+
+Because the append-only trigger blocks `DELETE`, an already-polluted DB cannot be repaired by re-seeding. Run a full reset (drops the schema, replays migrations, and re-seeds in one step):
+
+```bash
+cd backend
+npx prisma migrate reset --force   # also runs prisma db seed automatically
+```
+
+After the reset, open any seeded trade under **Admin Console → View Trade** and the *Watch Passport History* section will render the populated chain with **Chain Verified: TRUE**.
+
