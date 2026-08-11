@@ -267,6 +267,9 @@ export class TradingService {
     if (!id) {
       throw new UnauthorizedException('Authentication required');
     }
+    if (this.isAdmin(user)) {
+      return;
+    }
     if (id !== trade.sellerId) {
       throw new ForbiddenException('Only the seller can perform this action');
     }
@@ -276,6 +279,9 @@ export class TradingService {
     const id = this.userId(user);
     if (!id) {
       throw new UnauthorizedException('Authentication required');
+    }
+    if (this.isAdmin(user)) {
+      return;
     }
     if (id !== trade.buyerId) {
       throw new ForbiddenException('Only the buyer can perform this action');

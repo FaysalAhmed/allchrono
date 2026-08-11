@@ -15,6 +15,7 @@ docs/
 ├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
 ├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
 ├── authenticator-console-ui.md        <-- Authenticator Console & Verification Workflow
+├── admin-console-actions.md           <-- Admin Console State-Action Permissions
 ├── remove-quick-demo-login.md          <-- Removal of Quick Demo Login UI Guide
 ├── human-readable-watch-urls.md        <-- Human-Readable Watch Slugs & Routing Architecture
 │
@@ -44,6 +45,7 @@ docs/
 * **[Supplementary System Documentation](supplementary-documentation.md)** — Consolidated end-to-end documentation including SRS, SAD, API reference, and domain models.
 * **[Project Overview](project-overview.md)** — System architecture summary and functional domain features.
 * **[Authenticator Console Workflow](authenticator-console-ui.md)** — Authenticator Console UI and verdict submission lifecycle.
+* **[Admin Console Actions](admin-console-actions.md)** — Which trade state transitions admins can drive and how they are authorized.
 * **[Human-Readable Watch Slugs](human-readable-watch-urls.md)** — Watch slug generation and dual UUID/slug URL routing.
 * **[Removal of Quick Demo Login](remove-quick-demo-login.md)** — Security refactoring and removal of demo login UI shortcuts.
 

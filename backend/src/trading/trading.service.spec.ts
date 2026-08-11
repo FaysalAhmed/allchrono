@@ -193,6 +193,17 @@ describe('TradingService', () => {
       );
     });
 
+    it('lets an admin submit for auth on behalf of the seller', async () => {
+      prisma.trade.findUnique.mockResolvedValue(makeTrade());
+      prisma.trade.update.mockResolvedValue(
+        makeTrade({ state: TradeState.PENDING_AUTH }),
+      );
+
+      const result = await service.submitForAuth('trade-1', adminUser);
+
+      expect(result.state).toBe(TradeState.PENDING_AUTH);
+    });
+
     it('rejects an invalid transition', async () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({ state: TradeState.ESCROW_FUNDED }),
@@ -335,6 +346,23 @@ describe('TradingService', () => {
 
       expect(result.state).toBe(TradeState.DISPUTED);
       expect(result.disputeReason).toBe('not genuine');
+    });
+
+    it('lets an admin raise a dispute on behalf of the buyer', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.DELIVERED }),
+      );
+      prisma.trade.update.mockResolvedValue(
+        makeTrade({ state: TradeState.DISPUTED, disputeReason: 'not genuine' }),
+      );
+
+      const result = await service.dispute(
+        'trade-1',
+        { reason: 'not genuine' },
+        adminUser,
+      );
+
+      expect(result.state).toBe(TradeState.DISPUTED);
     });
   });
 
