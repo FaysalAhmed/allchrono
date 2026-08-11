@@ -18,6 +18,7 @@ export type TradeState =
 
 export interface Watch {
   id: string;
+  slug?: string;
   referenceNumber: string;
   brand: string;
   model: string;
@@ -135,7 +136,7 @@ export interface Trade {
   createdAt: string;
   updatedAt: string;
   authReport: AuthReport | null;
-  projection?: 'SELLER' | 'BUYER';
+  projection?: 'SELLER' | 'BUYER' | 'ADMIN';
   commission?: number;
   netPayout?: number;
   shipmentSlaDeadline?: string | null;
@@ -341,9 +342,10 @@ export const api = {
   },
 
   listTrades(token?: string): Promise<SellerTradeProjection[]> {
-    return request<{ data: SellerTradeProjection[] }>('/trades', { token }).then(
-      (res) => res.data,
-    );
+    return request<SellerTradeProjection[] | { data: SellerTradeProjection[] }>(
+      '/trades',
+      { token },
+    ).then((res) => (Array.isArray(res) ? res : res?.data ?? []));
   },
 
   getTrade(id: string, token?: string): Promise<Trade> {
@@ -404,12 +406,48 @@ export const api = {
     );
   },
 
+  refundPreShip(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/refund-pre-ship`,
+      { method: 'POST' },
+    );
+  },
+
+  markDelivered(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/mark-delivered`,
+      { method: 'POST' },
+    );
+  },
+
+  refundPostDelivery(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/refund-post-delivery`,
+      { method: 'POST' },
+    );
+  },
+
   dispute(tradeId: string, reason: string): Promise<Trade> {
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/dispute`,
       {
         method: 'POST',
         body: JSON.stringify({ reason }),
+      },
+    );
+  },
+
+  recordAuthVerdict(
+    tradeId: string,
+    payload: { verdict: 'PASS' | 'FAIL'; notes?: string; photoHashes?: string[] },
+    token?: string,
+  ): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        token,
       },
     );
   },

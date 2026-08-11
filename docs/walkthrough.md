@@ -44,6 +44,12 @@ Escrow funding is the only write operation that requires idempotency. The client
 
 The idempotency record must survive process restarts and be queryable alongside the trade. Postgres gives us both durability and relational consistency for free.
 
-## One Thing I'm Not Proud Of
+## Key Areas for System Improvement
 
-The passport chain verification is O(n) on every read. For a production system with long chains, I would add a materialized path or Merkle tree summary column so verification can short-circuit. For this exercise, the full recomputation is acceptable but feels naive.
+### 1. One Thing I'm Not Proud Of: O(N) Passport Chain Verification
+The passport chain verification is $O(N)$ on every read. For a production system with long chains, a materialized path, Merkle tree root, or cached checkpoint hash column should be added so verification can short-circuit to $O(1)$ / $O(\Delta)$. For this exercise, full recomputation is acceptable but naive under scale.
+
+### 2. Full Architecture Improvement Roadmap
+For a complete, categorized breakdown of technical, architectural, operational, and UX improvements (including SLA Cron Workers, Optimistic Locking, Outbox Event Pattern, Redis Idempotency Key TTL, WebSockets/SSE Live Updates, and KMS Key Rotation), see:
+👉 [**AllChrono Technical Improvement Roadmap (`docs/improvements.md`)**](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/docs/improvements.md)
+

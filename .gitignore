@@ -45,3 +45,7 @@ coverage/
 # Misc
 *.swp
 *.swo
+INTERVIEW_PREPARATION.md
+TRADE_STATE_MACHINE.md
+docs/interview/
+

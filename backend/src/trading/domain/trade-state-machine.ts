@@ -1,5 +1,5 @@
-import { ConflictException } from '@nestjs/common';
 import { TradeState } from '../enums/trade-state.enum';
+import { InvalidTradeTransitionException } from './trade-exceptions';
 
 export const TERMINAL_TRADE_STATES: ReadonlySet<TradeState> =
   new Set<TradeState>([
@@ -46,9 +46,7 @@ export class TradeStateMachine {
 
   static assertTransition(from: TradeState, to: TradeState): void {
     if (!this.canTransition(from, to)) {
-      throw new ConflictException(
-        `Invalid trade transition from ${from} to ${to}`,
-      );
+      throw new InvalidTradeTransitionException(from, to);
     }
   }
 
