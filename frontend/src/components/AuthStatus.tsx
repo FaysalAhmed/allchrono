@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, ApiError, getAuthToken, clearStoredToken } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { api, ApiError, getAuthToken, clearStoredToken, onAuthChange } from '@/lib/api';
 import type { AuthUser } from '@/lib/api';
 
 export function AuthStatus() {
+  const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -31,11 +33,14 @@ export function AuthStatus() {
 
   useEffect(() => {
     loadUser();
+    return onAuthChange(loadUser);
   }, [loadUser]);
 
   function signOut() {
     clearStoredToken();
     setUser(null);
+    router.push('/');
+    router.refresh();
   }
 
   if (loading) {
@@ -43,12 +48,16 @@ export function AuthStatus() {
   }
 
   if (user) {
+    const rolesText =
+      user.roles && user.roles.length > 0 ? ` (${user.roles.join(', ')})` : '';
+
     return (
       <div className="flex items-center gap-3">
         <span className="text-sm text-slate-600">
           Signed in as{' '}
           <span className="font-medium text-slate-900">
             {user.firstName} {user.lastName}
+            <span className="text-slate-500 font-normal">{rolesText}</span>
           </span>
         </span>
         <button

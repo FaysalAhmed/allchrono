@@ -182,6 +182,7 @@ export function setAuthToken(token: string | null) {
     } else {
       window.localStorage.removeItem(TOKEN_KEY);
     }
+    window.dispatchEvent(new Event('auth-change'));
   }
 }
 
@@ -201,6 +202,7 @@ export function setAuthUser(user: AuthUser | null) {
     } else {
       localStorage.removeItem('allchrono_user');
     }
+    window.dispatchEvent(new Event('auth-change'));
   }
 }
 
@@ -227,6 +229,18 @@ export function getStoredToken(): string | null {
 
 export function clearStoredToken(): void {
   setAuthToken(null);
+  setAuthUser(null);
+}
+
+export function onAuthChange(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => callback();
+  window.addEventListener('auth-change', handler);
+  window.addEventListener('storage', handler);
+  return () => {
+    window.removeEventListener('auth-change', handler);
+    window.removeEventListener('storage', handler);
+  };
 }
 
 const IDEMPOTENCY_KEY_PREFIX = 'allchrono.idempotency.';
@@ -413,20 +427,6 @@ export const api = {
     );
   },
 
-  recordAuthVerdict(
-    tradeId: string,
-    verdict: 'PASS' | 'FAIL' | 'INCONCLUSIVE',
-    notes?: string,
-  ): Promise<Trade> {
-    return request<Trade>(
-      `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ verdict, notes }),
-      },
-    );
-  },
-
   dispute(tradeId: string, reason: string): Promise<Trade> {
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/dispute`,
@@ -439,9 +439,22 @@ export const api = {
 
   recordAuthVerdict(
     tradeId: string,
-    payload: { verdict: 'PASS' | 'FAIL'; notes?: string; photoHashes?: string[] },
-    token?: string,
+    verdictOrPayload:
+      | 'PASS'
+      | 'FAIL'
+      | 'INCONCLUSIVE'
+      | {
+          verdict: 'PASS' | 'FAIL';
+          notes?: string;
+          photoHashes?: string[];
+        },
+    notesOrToken?: string,
   ): Promise<Trade> {
+    const payload =
+      typeof verdictOrPayload === 'string'
+        ? { verdict: verdictOrPayload, notes: notesOrToken }
+        : verdictOrPayload;
+    const token = typeof verdictOrPayload === 'string' ? undefined : notesOrToken;
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
       {

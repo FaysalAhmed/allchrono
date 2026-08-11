@@ -1,20 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAuthToken } from '@/lib/api';
+import { getAuthToken, onAuthChange } from '@/lib/api';
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [authed, setAuthed] = useState<boolean | null>(null);
 
-  useEffect(() => {
+  const checkAuth = useCallback(() => {
     if (!getAuthToken()) {
+      setAuthed(false);
       router.replace('/login');
       return;
     }
     setAuthed(true);
   }, [router]);
+
+  useEffect(() => {
+    checkAuth();
+    return onAuthChange(checkAuth);
+  }, [checkAuth]);
 
   if (!authed) {
     return (
