@@ -149,6 +149,34 @@ In [`passport.service.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/a
 
 ---
 
+### 2.6 Frontend: RSC Boundaries, Data Fetching & Performance
+
+The frontend is Next.js 14 App Router with a deliberate split: **public pages are
+Server Components** (SEO + first paint), **private pages are client components**
+(SPA-style with explicit loading/error states).
+
+> **Deep dive**: [Frontend Architecture: RSC Boundaries, Data Fetching & Performance](../architecture/frontend-rsc-and-data-strategy.md)
+> — server/client boundary, `no-store` server fetch strategy, hand-rolled client
+> fetching, mutation/invalidation without a cache layer, client-side escrow
+> idempotency keys, SEO metadata vs. known gaps (no sitemap/OG tags/`next/image`),
+> and the perceived-performance tradeoffs on authenticated pages.
+
+Key points to hit in an interview:
+
+- **RSC boundary**: `/` and `/watches/[id]` are async server components with
+  `generateMetadata`; every interactive/private surface is `'use client'`.
+- **Freshness over caching**: all fetches are `cache: 'no-store'` +
+  `force-dynamic` on watch detail, so there is no stale public data — and no need for
+  `revalidatePath`.
+- **Client-side idempotency**: `FundEscrowForm` persists an `Idempotency-Key` in
+  `localStorage` and regenerates it on a 409 — the browser half of the escrow
+  invariant.
+- **Honest caveats**: "optimistic UI" on create-listing is a banner, not true
+  optimistic update; watch detail double-fetches in `generateMetadata` + component;
+  no skeletons/parallel fetches on private pages.
+
+---
+
 ## 3. Honest Engineering Tradeoffs ("What I Wanted to Improve and Why I Didn't")
 
 > 💡 **Interview Tip**: Interviewers LOVE candidates who can critically evaluate their own code, articulate architectural tradeoffs, and explain why certain features were left unoptimized due to scope, complexity, or pragmatic priority.
