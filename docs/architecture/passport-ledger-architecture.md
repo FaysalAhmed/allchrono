@@ -399,7 +399,7 @@ In a high-throughput production environment with long passport histories, $O(N)$
 
 ## 9. Seed Data: Deterministic & Idempotent Passport Chains
 
-📁 **Source**: [`backend/prisma/seed.js`](file:///home/faysal/projects/allchrono/allchrono-dev1/backend/prisma/seed.js)
+📁 **Source**: [`backend/prisma/seed.js`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/prisma/seed.js)
 
 ### Why the seed must be deterministic
 

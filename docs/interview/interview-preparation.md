@@ -181,6 +181,8 @@ Key points to hit in an interview:
 
 > 💡 **Interview Tip**: Interviewers LOVE candidates who can critically evaluate their own code, articulate architectural tradeoffs, and explain why certain features were left unoptimized due to scope, complexity, or pragmatic priority.
 
+> **Framing**: Before diving into individual tradeoffs, own the meta-framework — **what to build well, what to stub honestly, what to record**. See [Engineering Judgement: What to Build Well, What to Stub Honestly, What to Record](../architecture/engineering-judgement.md). The one-line thesis: money and trust get production rigor, expensive edges get labelled stubs, and everything deferred gets written down — as an ADR if it was a fork, as a roadmap entry if it was debt.
+
 ---
 
 ### Tradeoff 1: $O(N)$ Read-Time Hash Chain Recalculation
