@@ -142,4 +142,16 @@ describe('PostPurchaseView', () => {
       screen.queryByRole('button', { name: 'Raise dispute' }),
     ).not.toBeInTheDocument();
   });
+
+  it.each(['ESCROW_FUNDED', 'SHIPPED'] as const)(
+    'does not show a release button before delivery (%s)',
+    (state: Trade['state']) => {
+      render(
+        <PostPurchaseView trade={makeTrade({ state })} onUpdated={onUpdated} />,
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Release to seller' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

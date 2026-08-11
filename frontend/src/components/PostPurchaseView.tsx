@@ -63,9 +63,7 @@ export default function PostPurchaseView({
     }
   }
 
-  const canRelease = ['DELIVERED', 'SHIPPED', 'ESCROW_FUNDED'].includes(
-    trade.state,
-  );
+  const canRelease = trade.state === 'DELIVERED';
   const canDispute = trade.state === 'DELIVERED';
 
   return (

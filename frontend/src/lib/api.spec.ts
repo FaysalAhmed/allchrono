@@ -2,7 +2,12 @@ import {
   api,
   ApiError,
   storeToken,
+  setAuthToken,
+  setAuthUser,
+  getAuthToken,
+  getAuthUser,
   clearStoredToken,
+  onAuthChange,
   newIdempotencyKey,
   getStoredIdempotencyKey,
   storeIdempotencyKey,
@@ -167,6 +172,32 @@ describe('api client auth', () => {
     const result = await api.login('buyer@allchrono.dev', 'password123');
 
     expect(result.token).toBe('jwt-token');
+  });
+
+  it('clears stored token and user on clearStoredToken and triggers onAuthChange', () => {
+    const callback = jest.fn();
+    const unsubscribe = onAuthChange(callback);
+
+    setAuthToken('token-123');
+    setAuthUser({
+      id: 'u1',
+      email: 'seller@allchrono.dev',
+      firstName: 'Amara',
+      lastName: 'Okafor',
+      roles: ['SELLER'],
+      kycStatus: 'VERIFIED',
+    });
+
+    expect(getAuthToken()).toBe('token-123');
+    expect(getAuthUser()?.email).toBe('seller@allchrono.dev');
+    expect(callback).toHaveBeenCalledTimes(2);
+
+    clearStoredToken();
+
+    expect(getAuthToken()).toBeNull();
+    expect(getAuthUser()).toBeNull();
+
+    unsubscribe();
   });
 
   it('sends an Authorization header when a token is stored', async () => {

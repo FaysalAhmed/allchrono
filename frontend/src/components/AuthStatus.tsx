@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, ApiError, getAuthToken, clearStoredToken } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { api, ApiError, getAuthToken, clearStoredToken, onAuthChange } from '@/lib/api';
 import type { AuthUser } from '@/lib/api';
 
 export function AuthStatus() {
+  const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -31,11 +33,14 @@ export function AuthStatus() {
 
   useEffect(() => {
     loadUser();
+    return onAuthChange(loadUser);
   }, [loadUser]);
 
   function signOut() {
     clearStoredToken();
     setUser(null);
+    router.push('/');
+    router.refresh();
   }
 
   if (loading) {

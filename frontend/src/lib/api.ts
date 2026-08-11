@@ -181,6 +181,7 @@ export function setAuthToken(token: string | null) {
     } else {
       window.localStorage.removeItem(TOKEN_KEY);
     }
+    window.dispatchEvent(new Event('auth-change'));
   }
 }
 
@@ -200,6 +201,7 @@ export function setAuthUser(user: AuthUser | null) {
     } else {
       localStorage.removeItem('allchrono_user');
     }
+    window.dispatchEvent(new Event('auth-change'));
   }
 }
 
@@ -226,6 +228,18 @@ export function getStoredToken(): string | null {
 
 export function clearStoredToken(): void {
   setAuthToken(null);
+  setAuthUser(null);
+}
+
+export function onAuthChange(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => callback();
+  window.addEventListener('auth-change', handler);
+  window.addEventListener('storage', handler);
+  return () => {
+    window.removeEventListener('auth-change', handler);
+    window.removeEventListener('storage', handler);
+  };
 }
 
 const IDEMPOTENCY_KEY_PREFIX = 'allchrono.idempotency.';
