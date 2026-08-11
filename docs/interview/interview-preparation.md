@@ -50,6 +50,10 @@ The backend (`backend/src/`) is cleanly separated into 6 bounded contexts:
 | **`identity`** | [`backend/src/identity/`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/identity) | User domain, JWT issuance, `JwtAuthGuard`, `RolesGuard` (`SELLER`, `BUYER`, `ADMIN`). |
 | **`authentication`** | [`backend/src/authentication/`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/authentication) | Physical watch verification verdicts (`PASS` / `FAIL`). |
 
+> **Deep dive**: [Domain Modelling & DDD Discipline](../architecture/ddd-discipline.md)
+> — bounded contexts, aggregates, value objects, and the discipline that keeps every
+> business invariant inside the domain rather than scattered across controllers.
+
 ---
 
 ### 2.2 Trade Aggregate Root & State Machine
@@ -60,30 +64,44 @@ The backend (`backend/src/`) is cleanly separated into 6 bounded contexts:
 - **Unhappy Terminal States**: `AUTH_FAILED`, `EXPIRED`, `CANCELLED`, `REFUNDED_PRE_SHIP`, `LOST_IN_TRANSIT`
 
 #### Key Code Pointer: Aggregate State Transition Guard
-In [`trade.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/domain/trade.ts), state transitions are strictly validated before mutating state:
+In [`trade.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/domain/trade.ts), every mutation is validated by the state machine before state changes. Guards are **domain-internal**: no controller or service can move a trade without going through the aggregate:
 
 ```typescript
 // backend/src/trading/domain/trade.ts
 export class Trade {
   submitForAuth(): void {
-    this.assertState(TradeState.DRAFT);
-    this.state = TradeState.PENDING_AUTH;
-    this.addDomainEvent(new TradeSubmittedForAuthEvent(this.id));
+    TradeStateMachine.assertTransition(this.data.state, TradeState.PENDING_AUTH);
+    this.data.state = TradeState.PENDING_AUTH;
   }
 
-  fundEscrow(amount: Money): void {
-    this.assertState(TradeState.AUTH_PASSED);
-    if (!amount.equals(this.grossPrice)) {
-      throw new InvalidTradeStateException(
-        `Funded amount ${amount.amount} does not match gross price ${this.grossPrice.amount}`
-      );
+  fundEscrow(amount: number): void {
+    TradeStateMachine.assertTransition(this.data.state, TradeState.ESCROW_FUNDED);
+    if (!new Money(amount).equals(this.getGrossPrice())) {
+      throw new EscrowAmountMismatchException();
     }
-    this.state = TradeState.ESCROW_FUNDED;
-    this.buyerFundedAmount = amount;
-    this.addDomainEvent(new EscrowFundedEvent(this.id, amount));
+    this.data.state = TradeState.ESCROW_FUNDED;
+    this.data.buyerFundedAmount = amount;
+    this.data.shipmentSlaDeadline = addDays(new Date(), SHIPMENT_SLA_DAYS);
   }
 }
 ```
+
+The transition rules themselves live in [`trade-state-machine.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/domain/trade-state-machine.ts), the single source of truth for legal transitions:
+
+```typescript
+// backend/src/trading/domain/trade-state-machine.ts
+export class TradeStateMachine {
+  static assertTransition(from: TradeState, to: TradeState): void {
+    if (!this.canTransition(from, to)) {
+      throw new InvalidTradeTransitionException(from, to);
+    }
+  }
+}
+```
+
+> **See also**: [Domain Modelling & DDD Discipline](../architecture/ddd-discipline.md)
+> §5 for a full invariant-by-invariant audit of what is enforced in the domain
+> versus at the application boundary.
 
 ---
 
