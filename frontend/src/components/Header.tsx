@@ -3,6 +3,7 @@ import { AuthStatus } from './AuthStatus';
 
 const NAV_LINKS = [
   { href: '/', label: 'Catalogue' },
+  { href: '/purchases', label: 'My Purchases' },
   { href: '/seller', label: 'Seller Console' },
   { href: '/authenticator', label: 'Authenticator Console' },
 ];
