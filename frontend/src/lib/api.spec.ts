@@ -2,7 +2,12 @@ import {
   api,
   ApiError,
   storeToken,
+  setAuthToken,
+  setAuthUser,
+  getAuthToken,
+  getAuthUser,
   clearStoredToken,
+  onAuthChange,
   newIdempotencyKey,
   getStoredIdempotencyKey,
   storeIdempotencyKey,
@@ -169,6 +174,32 @@ describe('api client auth', () => {
     expect(result.token).toBe('jwt-token');
   });
 
+  it('clears stored token and user on clearStoredToken and triggers onAuthChange', () => {
+    const callback = jest.fn();
+    const unsubscribe = onAuthChange(callback);
+
+    setAuthToken('token-123');
+    setAuthUser({
+      id: 'u1',
+      email: 'seller@allchrono.dev',
+      firstName: 'Amara',
+      lastName: 'Okafor',
+      roles: ['SELLER'],
+      kycStatus: 'VERIFIED',
+    });
+
+    expect(getAuthToken()).toBe('token-123');
+    expect(getAuthUser()?.email).toBe('seller@allchrono.dev');
+    expect(callback).toHaveBeenCalledTimes(2);
+
+    clearStoredToken();
+
+    expect(getAuthToken()).toBeNull();
+    expect(getAuthUser()).toBeNull();
+
+    unsubscribe();
+  });
+
   it('sends an Authorization header when a token is stored', async () => {
     storeToken('jwt-token');
     const fetchMock = mockFetch({
@@ -258,6 +289,72 @@ describe('api client auth', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ reason: 'not as described' }),
+      }),
+    );
+  });
+
+  it('refunds escrow before shipment', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'REFUNDED_PRE_SHIP' },
+    });
+
+    const result = await api.refundPreShip('trade-1');
+
+    expect(result.state).toBe('REFUNDED_PRE_SHIP');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/refund-pre-ship$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('marks a trade as delivered (admin)', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'DELIVERED' },
+    });
+
+    const result = await api.markDelivered('trade-1');
+
+    expect(result.state).toBe('DELIVERED');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/mark-delivered$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('refunds escrow after delivery (admin)', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'REFUNDED_POST_DELIVERY' },
+    });
+
+    const result = await api.refundPostDelivery('trade-1');
+
+    expect(result.state).toBe('REFUNDED_POST_DELIVERY');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/refund-post-delivery$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('records an authentication verdict', async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: { id: 'trade-1', state: 'AUTH_PASSED' },
+    });
+
+    await api.recordAuthVerdict('trade-1', 'PASS', 'movement authentic');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/trades\/trade-1\/authentication-verdict$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ verdict: 'PASS', notes: 'movement authentic' }),
       }),
     );
   });

@@ -31,6 +31,7 @@ describe('TradingService', () => {
   const buyer = { id: 'buyer-1', firstName: 'John', lastName: 'Smith' };
   const sellerUser = { sub: seller.id, roles: ['SELLER'] };
   const buyerUser = { sub: buyer.id, roles: ['BUYER'] };
+  const adminUser = { sub: 'admin-1', roles: ['ADMIN'] };
 
   const makeTrade = (overrides: Record<string, unknown> = {}) => ({
     id: 'trade-1',
@@ -192,6 +193,17 @@ describe('TradingService', () => {
       );
     });
 
+    it('lets an admin submit for auth on behalf of the seller', async () => {
+      prisma.trade.findUnique.mockResolvedValue(makeTrade());
+      prisma.trade.update.mockResolvedValue(
+        makeTrade({ state: TradeState.PENDING_AUTH }),
+      );
+
+      const result = await service.submitForAuth('trade-1', adminUser);
+
+      expect(result.state).toBe(TradeState.PENDING_AUTH);
+    });
+
     it('rejects an invalid transition', async () => {
       prisma.trade.findUnique.mockResolvedValue(
         makeTrade({ state: TradeState.ESCROW_FUNDED }),
@@ -335,6 +347,23 @@ describe('TradingService', () => {
       expect(result.state).toBe(TradeState.DISPUTED);
       expect(result.disputeReason).toBe('not genuine');
     });
+
+    it('lets an admin raise a dispute on behalf of the buyer', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({ state: TradeState.DELIVERED }),
+      );
+      prisma.trade.update.mockResolvedValue(
+        makeTrade({ state: TradeState.DISPUTED, disputeReason: 'not genuine' }),
+      );
+
+      const result = await service.dispute(
+        'trade-1',
+        { reason: 'not genuine' },
+        adminUser,
+      );
+
+      expect(result.state).toBe(TradeState.DISPUTED);
+    });
   });
 
   describe('unhappy terminals', () => {
@@ -424,6 +453,44 @@ describe('TradingService', () => {
       await expect(
         service.getById('trade-1', { sub: 'outsider-1' }),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('lists every trade for an admin', async () => {
+      prisma.trade.findMany.mockResolvedValue([
+        makeTrade(),
+        makeTrade({ id: 'trade-2' }),
+      ]);
+
+      const result = await service.listForUser(adminUser);
+
+      expect(prisma.trade.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: undefined }),
+      );
+      expect(result.data).toHaveLength(2);
+      expect(
+        (result.data[0] as Record<string, unknown>).projection,
+      ).toBe('ADMIN');
+    });
+
+    it('lets an admin read any trade with the ADMIN projection', async () => {
+      prisma.trade.findUnique.mockResolvedValue(
+        makeTrade({
+          state: TradeState.DELIVERED,
+          buyerFundedAmount: 10000,
+          disputeDeadline: new Date('2026-01-20T00:00:00Z'),
+          shipmentSlaDeadline: new Date('2026-01-10T00:00:00Z'),
+        }),
+      );
+
+      const result = (await service.getById(
+        'trade-1',
+        adminUser,
+      )) as Record<string, unknown>;
+
+      expect(result.projection).toBe('ADMIN');
+      expect(result.netPayout).toBe(9300);
+      expect(result.buyerFundedAmount).toBe(10000);
+      expect(result.disputeDeadline).toBeInstanceOf(Date);
     });
   });
 });

@@ -15,6 +15,7 @@ docker compose up --build
 Once running:
 * **Frontend Surface (Next.js)**: [http://localhost:3000](http://localhost:3000)
 * **Backend API (NestJS)**: [http://localhost:3001](http://localhost:3001)
+* **API Docs (Swagger UI)**: [http://localhost:3001/api](http://localhost:3001/api) — interactive; OpenAPI JSON at [http://localhost:3001/api-json](http://localhost:3001/api-json)
 * **PostgreSQL Database**: `localhost:5432` (`allchrono`/`allchrono`)
 
 ---
@@ -33,6 +34,7 @@ docker compose exec backend npm run seed
 | **Seller** | `seller@allchrono.dev` | `password123` |
 | **Buyer** | `buyer@allchrono.dev` | `password123` |
 | **Authenticator** | `authenticator@allchrono.dev` | `password123` |
+| **Admin** | `admin@allchrono.dev` | `password123` |
 
 ### Seeded Watches & Trade States
 1. **Rolex Submariner 126610LN**: `DRAFT` state (no active trade, unauthenticated).
@@ -90,5 +92,15 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 ---
 
 ## 📄 Documentation Links
-* [Architecture Decision Records (`docs/adr/`)](docs/adr/)
+* [Master Documentation Portal (`docs/README.md`)](docs/README.md)
+* [Project Overview & Purpose (`docs/project-overview.md`)](docs/project-overview.md)
 * [System Walkthrough (`docs/walkthrough.md`)](docs/walkthrough.md)
+* [Architecture Decision Records (`docs/adr/`)](docs/adr/)
+* [Trade State Machine Spec (`docs/architecture/trade-state-machine.md`)](docs/architecture/trade-state-machine.md)
+* [Idempotent Escrow Funding Spec (`docs/architecture/idempotent-escrow-funding.md`)](docs/architecture/idempotent-escrow-funding.md)
+* [Authenticator Console Workflow (`docs/authenticator-console-ui.md`)](docs/authenticator-console-ui.md)
+* [Human-Readable Watch Slugs & Routing Architecture (`docs/human-readable-watch-urls.md`)](docs/human-readable-watch-urls.md)
+* [Passport Integrity & Routing Guide (`docs/passport-integrity-and-routing.md`)](docs/passport-integrity-and-routing.md)
+* [Removal of Quick Demo Login UI (`docs/remove-quick-demo-login.md`)](docs/remove-quick-demo-login.md)
+* [Technical Improvement Roadmap (`docs/improvements.md`)](docs/improvements.md)
+* [Master Interview Preparation Guide (`docs/interview/interview-preparation.md`)](docs/interview/interview-preparation.md)

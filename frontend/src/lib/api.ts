@@ -18,6 +18,7 @@ export type TradeState =
 
 export interface Watch {
   id: string;
+  slug?: string;
   referenceNumber: string;
   brand: string;
   model: string;
@@ -135,7 +136,7 @@ export interface Trade {
   createdAt: string;
   updatedAt: string;
   authReport: AuthReport | null;
-  projection?: 'SELLER' | 'BUYER';
+  projection?: 'SELLER' | 'BUYER' | 'ADMIN';
   commission?: number;
   netPayout?: number;
   shipmentSlaDeadline?: string | null;
@@ -181,6 +182,7 @@ export function setAuthToken(token: string | null) {
     } else {
       window.localStorage.removeItem(TOKEN_KEY);
     }
+    window.dispatchEvent(new Event('auth-change'));
   }
 }
 
@@ -200,6 +202,7 @@ export function setAuthUser(user: AuthUser | null) {
     } else {
       localStorage.removeItem('allchrono_user');
     }
+    window.dispatchEvent(new Event('auth-change'));
   }
 }
 
@@ -226,6 +229,18 @@ export function getStoredToken(): string | null {
 
 export function clearStoredToken(): void {
   setAuthToken(null);
+  setAuthUser(null);
+}
+
+export function onAuthChange(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => callback();
+  window.addEventListener('auth-change', handler);
+  window.addEventListener('storage', handler);
+  return () => {
+    window.removeEventListener('auth-change', handler);
+    window.removeEventListener('storage', handler);
+  };
 }
 
 const IDEMPOTENCY_KEY_PREFIX = 'allchrono.idempotency.';
@@ -327,9 +342,10 @@ export const api = {
   },
 
   listTrades(token?: string): Promise<SellerTradeProjection[]> {
-    return request<{ data: SellerTradeProjection[] }>('/trades', { token }).then(
-      (res) => res.data,
-    );
+    return request<SellerTradeProjection[] | { data: SellerTradeProjection[] }>(
+      '/trades',
+      { token },
+    ).then((res) => (Array.isArray(res) ? res : res?.data ?? []));
   },
 
   getTrade(id: string, token?: string): Promise<Trade> {
@@ -390,12 +406,61 @@ export const api = {
     );
   },
 
+  refundPreShip(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/refund-pre-ship`,
+      { method: 'POST' },
+    );
+  },
+
+  markDelivered(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/mark-delivered`,
+      { method: 'POST' },
+    );
+  },
+
+  refundPostDelivery(tradeId: string): Promise<Trade> {
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/refund-post-delivery`,
+      { method: 'POST' },
+    );
+  },
+
   dispute(tradeId: string, reason: string): Promise<Trade> {
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/dispute`,
       {
         method: 'POST',
         body: JSON.stringify({ reason }),
+      },
+    );
+  },
+
+  recordAuthVerdict(
+    tradeId: string,
+    verdictOrPayload:
+      | 'PASS'
+      | 'FAIL'
+      | 'INCONCLUSIVE'
+      | {
+          verdict: 'PASS' | 'FAIL';
+          notes?: string;
+          photoHashes?: string[];
+        },
+    notesOrToken?: string,
+  ): Promise<Trade> {
+    const payload =
+      typeof verdictOrPayload === 'string'
+        ? { verdict: verdictOrPayload, notes: notesOrToken }
+        : verdictOrPayload;
+    const token = typeof verdictOrPayload === 'string' ? undefined : notesOrToken;
+    return request<Trade>(
+      `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        token,
       },
     );
   },

@@ -47,6 +47,7 @@ export type TradeWithRelations = Prisma.TradeGetPayload<{
 export function formatTradeProjection(
   trade: TradeWithRelations,
   callerId?: string,
+  asAdmin = false,
 ) {
   const base = {
     id: trade.id,
@@ -64,6 +65,19 @@ export function formatTradeProjection(
     updatedAt: trade.updatedAt,
     authReport: trade.authReport,
   };
+
+  if (asAdmin) {
+    return {
+      ...base,
+      projection: 'ADMIN',
+      commission: Number(trade.commission),
+      netPayout: Number(trade.netPayout),
+      buyerFundedAmount:
+        trade.buyerFundedAmount != null ? Number(trade.buyerFundedAmount) : null,
+      shipmentSlaDeadline: trade.shipmentSlaDeadline,
+      disputeDeadline: trade.disputeDeadline,
+    };
+  }
 
   if (callerId && callerId === trade.sellerId) {
     return {

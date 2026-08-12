@@ -10,6 +10,13 @@ const GENESIS_PREV_HASH = '0'.repeat(64);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const now = Date.now();
+// Passport entries use a fixed epoch instead of `now`. Trade/SLA fields stay
+// relative to `now` so demo SLAs look fresh, but ledger timestamps must be
+// deterministic: `Date.now()` changes every run, and the old eventId embedded
+// that timestamp, so each `npm run seed` appended a new duplicate chain and
+// broke chain verification. `SEED_EPOCH` makes the seeded passport chain
+// reproducible and idempotent across runs.
+const SEED_EPOCH = Date.UTC(2026, 7, 1, 0, 0, 0);
 
 function sha256(input) {
   return crypto.createHash('sha256').update(input).digest('hex');
@@ -65,6 +72,12 @@ const SEED_USERS = [
     lastName: 'Haddad',
     roles: ['AUTHENTICATOR'],
   },
+  {
+    email: 'admin@allchrono.dev',
+    firstName: 'Theo',
+    lastName: 'Moreau',
+    roles: ['ADMIN'],
+  },
 ];
 
 const SEED_WATCHES = [
@@ -90,7 +103,7 @@ const SEED_WATCHES = [
       {
         type: 'CREATED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 30 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 30 * DAY_MS),
         payload: {
           brand: 'Rolex',
           model: 'Submariner Date',
@@ -127,7 +140,7 @@ const SEED_WATCHES = [
       {
         type: 'CREATED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 20 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 20 * DAY_MS),
         payload: {
           brand: 'Omega',
           model: 'Speedmaster Moonwatch',
@@ -137,21 +150,21 @@ const SEED_WATCHES = [
       {
         type: 'AUTHENTICATED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 5 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 5 * DAY_MS),
         payload: {
           verdict: 'PASS',
           examiner: 'authenticator@allchrono.dev',
-          authenticatedAt: new Date(now - 5 * DAY_MS).toISOString(),
+          authenticatedAt: new Date(SEED_EPOCH - 5 * DAY_MS).toISOString(),
         },
       },
       {
         type: 'SERVICED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 4 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 4 * DAY_MS),
         payload: {
           service: 'Complete service',
           result: 'PASS',
-          servicedAt: new Date(now - 4 * DAY_MS).toISOString(),
+          servicedAt: new Date(SEED_EPOCH - 4 * DAY_MS).toISOString(),
         },
       },
     ],
@@ -184,7 +197,7 @@ const SEED_WATCHES = [
       {
         type: 'CREATED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 40 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 40 * DAY_MS),
         payload: {
           brand: 'Patek Philippe',
           model: 'Nautilus 5711/1A',
@@ -194,42 +207,42 @@ const SEED_WATCHES = [
       {
         type: 'AUTHENTICATED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 25 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 25 * DAY_MS),
         payload: {
           verdict: 'PASS',
           examiner: 'authenticator@allchrono.dev',
-          authenticatedAt: new Date(now - 25 * DAY_MS).toISOString(),
+          authenticatedAt: new Date(SEED_EPOCH - 25 * DAY_MS).toISOString(),
         },
       },
       {
         type: 'SERVICED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 22 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 22 * DAY_MS),
         payload: {
           service: 'Full service',
           result: 'PASS',
-          servicedAt: new Date(now - 22 * DAY_MS).toISOString(),
+          servicedAt: new Date(SEED_EPOCH - 22 * DAY_MS).toISOString(),
         },
       },
       {
         type: 'RE_AUTHENTICATED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 18 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 18 * DAY_MS),
         payload: {
           verdict: 'PASS',
           examiner: 'authenticator@allchrono.dev',
-          reauthenticatedAt: new Date(now - 18 * DAY_MS).toISOString(),
+          reauthenticatedAt: new Date(SEED_EPOCH - 18 * DAY_MS).toISOString(),
         },
       },
       {
         type: 'TRANSFERRED',
         signer: PASSPORT_SIGNER,
-        createdAt: new Date(now - 10 * DAY_MS),
+        createdAt: new Date(SEED_EPOCH - 10 * DAY_MS),
         payload: {
           from: 'seller@allchrono.dev',
           to: 'buyer@allchrono.dev',
           tradeReleased: true,
-          transferredAt: new Date(now - 10 * DAY_MS).toISOString(),
+          transferredAt: new Date(SEED_EPOCH - 10 * DAY_MS).toISOString(),
         },
       },
     ],
@@ -354,7 +367,7 @@ async function main() {
       let prevHash = tail ? tail.thisHash : GENESIS_PREV_HASH;
 
       for (const entry of spec.passportEntries) {
-        const eventId = `seed:${passport.id}:${entry.type}:${entry.createdAt.getTime()}`;
+        const eventId = `seed:${passport.id}:${entry.type}`;
         const existing = existingByEventId.get(eventId);
         if (existing) {
           prevHash = existing.thisHash;
@@ -378,7 +391,9 @@ async function main() {
 
 main()
   .then(async () => {
-    console.log('Seed completed: 1 seller, 1 buyer, 1 authenticator, 3 watches.');
+    console.log(
+      'Seed completed: 1 seller, 1 buyer, 1 authenticator, 1 admin, 3 watches.',
+    );
     await prisma.$disconnect();
   })
   .catch(async (error) => {

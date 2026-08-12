@@ -196,7 +196,7 @@ describe('WatchesService', () => {
 
   describe('findOne', () => {
     it('returns a formatted watch with passport reference', async () => {
-      prisma.watch.findUnique.mockResolvedValue(watchRow);
+      prisma.watch.findFirst.mockResolvedValue(watchRow);
 
       const result = await service.findOne('watch-1');
 
@@ -209,7 +209,8 @@ describe('WatchesService', () => {
     });
 
     it('throws 404 when the watch does not exist', async () => {
-      prisma.watch.findUnique.mockResolvedValue(null);
+      prisma.watch.findFirst.mockResolvedValue(null);
+      prisma.watch.findMany.mockResolvedValue([]);
 
       await expect(service.findOne('missing')).rejects.toThrow(
         NotFoundException,
@@ -219,7 +220,7 @@ describe('WatchesService', () => {
 
   describe('getAvailability', () => {
     it('reports a watch with a non-terminal trade as unavailable', async () => {
-      prisma.watch.findUnique.mockResolvedValue({
+      prisma.watch.findFirst.mockResolvedValue({
         id: 'watch-1',
         trades: [{ state: 'ESCROW_FUNDED' }],
       });

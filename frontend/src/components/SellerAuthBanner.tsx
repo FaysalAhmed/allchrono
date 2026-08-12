@@ -8,11 +8,13 @@ import {
   getAuthUser,
   setAuthToken,
   setAuthUser,
+  clearStoredToken,
+  onAuthChange,
   AuthUser,
 } from '@/lib/api';
 
 export function SellerAuthBanner({
-  onAuthChange,
+  onAuthChange: onAuthChangeProp,
 }: {
   onAuthChange?: () => void;
 }) {
@@ -25,11 +27,11 @@ export function SellerAuthBanner({
     setLoading(true);
     setError(null);
     try {
-      const res = await api.login('seller@allchrono.test', 'password123');
+      const res = await api.login('seller@allchrono.dev', 'password123');
       setAuthToken(res.token);
       setAuthUser(res.user);
       setUser(res.user);
-      if (onAuthChange) onAuthChange();
+      if (onAuthChangeProp) onAuthChangeProp();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -38,11 +40,10 @@ export function SellerAuthBanner({
   };
 
   const logout = () => {
-    setAuthToken(null);
-    setAuthUser(null);
+    clearStoredToken();
     setUser(null);
     router.push('/login');
-    if (onAuthChange) onAuthChange();
+    if (onAuthChangeProp) onAuthChangeProp();
   };
 
   const loadUser = useCallback(async () => {
@@ -61,15 +62,18 @@ export function SellerAuthBanner({
       setAuthUser(fresh);
       setUser(fresh);
     } catch {
-      setAuthToken(null);
-      setAuthUser(null);
+      clearStoredToken();
       setUser(null);
     }
   }, []);
 
   useEffect(() => {
     loadUser();
-  }, [loadUser]);
+    return onAuthChange(() => {
+      loadUser();
+      if (onAuthChangeProp) onAuthChangeProp();
+    });
+  }, [loadUser, onAuthChangeProp]);
 
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand-200 bg-brand-50/50 p-4">

@@ -19,7 +19,7 @@ export default function WatchCard({ watch }: { watch: Watch }) {
 
   return (
     <Link
-      href={`/watches/${watch.id}`}
+      href={`/watches/${watch.slug ?? watch.id}`}
       className="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-shadow hover:shadow-md"
     >
       <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-slate-400">

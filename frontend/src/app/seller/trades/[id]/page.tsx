@@ -96,8 +96,11 @@ export default function SellerTradeDetailPage({
   }
 
   const isDraft = trade.state === 'DRAFT';
+  const isAuthPassed = trade.state === 'AUTH_PASSED';
   const isEscrowFunded = trade.state === 'ESCROW_FUNDED';
   const isShipped = trade.state === 'SHIPPED';
+  const isDelivered = trade.state === 'DELIVERED';
+  const isDisputed = trade.state === 'DISPUTED';
   const isReleased = trade.state === 'RELEASED';
   const isAuthFailed = trade.state === 'AUTH_FAILED';
 
@@ -114,10 +117,16 @@ export default function SellerTradeDetailPage({
               className={`inline-flex items-center rounded-full px-3 py-0.5 text-xs font-semibold ${
                 isReleased
                   ? 'bg-emerald-100 text-emerald-800'
-                  : isAuthFailed
+                  : isAuthFailed || isDisputed
                   ? 'bg-red-100 text-red-800'
                   : isEscrowFunded
                   ? 'bg-blue-100 text-blue-800'
+                  : isShipped
+                  ? 'bg-purple-100 text-purple-800'
+                  : isDelivered
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : isAuthPassed
+                  ? 'bg-cyan-100 text-cyan-800'
                   : 'bg-amber-100 text-amber-800'
               }`}
             >
@@ -272,6 +281,42 @@ export default function SellerTradeDetailPage({
                   Shipment SLA: <SlaCountdown deadline={trade.shipmentSlaDeadline} />
                 </p>
               )}
+            </div>
+          )}
+
+          {isAuthPassed && (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="font-semibold text-cyan-800">✓ Authentication Passed!</p>
+                <p className="text-slate-500">
+                  The buyer has been invited to fund escrow. No action needed from you.
+                </p>
+              </div>
+              <span className="text-xs text-slate-400 italic">
+                Awaiting buyer escrow funding...
+              </span>
+            </div>
+          )}
+
+          {isDelivered && (
+            <div>
+              <p className="font-semibold text-emerald-800">✓ Delivered to Buyer</p>
+              <p className="text-slate-600 mt-1">
+                Delivered on {new Date(trade.deliveredAt!).toLocaleDateString()}. Awaiting
+                the buyer&apos;s release or dispute decision.
+              </p>
+            </div>
+          )}
+
+          {isDisputed && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-4">
+              <p className="font-semibold text-red-800">Dispute Raised</p>
+              {trade.disputeReason && (
+                <p className="mt-1 text-slate-700">“{trade.disputeReason}”</p>
+              )}
+              <p className="mt-1 text-xs text-slate-500 italic">
+                Awaiting resolution. The buyer may still release the escrow to you.
+              </p>
             </div>
           )}
 

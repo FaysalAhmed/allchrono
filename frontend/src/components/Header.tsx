@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { AuthStatus } from './AuthStatus';
+import AdminNavLink from './AdminNavLink';
 
 const NAV_LINKS = [
   { href: '/', label: 'Catalogue' },
+  { href: '/purchases', label: 'My Purchases' },
   { href: '/seller', label: 'Seller Console' },
+  { href: '/authenticator', label: 'Authenticator Console' },
 ];
 
 export default function Header() {
@@ -23,6 +26,7 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
+          <AdminNavLink />
           <AuthStatus />
         </nav>
       </div>
