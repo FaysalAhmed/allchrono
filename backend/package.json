@@ -1,6 +1,6 @@
 {
   "name": "allchrono-backend",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "AllChrono backend - NestJS + Prisma + Postgres",
   "author": "Faysal Ahmed",
   "private": true,
