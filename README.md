@@ -15,6 +15,7 @@ docker compose up --build
 Once running:
 * **Frontend Surface (Next.js)**: [http://localhost:3000](http://localhost:3000)
 * **Backend API (NestJS)**: [http://localhost:3001](http://localhost:3001)
+* **API Docs (Swagger UI)**: [http://localhost:3001/api](http://localhost:3001/api) — interactive; OpenAPI JSON at [http://localhost:3001/api-json](http://localhost:3001/api-json)
 * **PostgreSQL Database**: `localhost:5432` (`allchrono`/`allchrono`)
 
 ---
