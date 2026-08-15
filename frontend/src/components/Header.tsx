@@ -136,13 +136,15 @@ export default function Header() {
             >
               Catalogue
             </Link>
-            <Link
-              href="/purchases"
-              className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
-            >
-              My Purchases
-            </Link>
-            {(!user || isSeller) && (
+            {user && (
+              <Link
+                href="/purchases"
+                className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
+              >
+                My Purchases
+              </Link>
+            )}
+            {user && isSeller && (
               <Link
                 href="/seller"
                 className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
@@ -150,7 +152,7 @@ export default function Header() {
                 Seller Console
               </Link>
             )}
-            {(!user || isAuthenticator) && (
+            {user && isAuthenticator && (
               <Link
                 href="/authenticator"
                 className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
