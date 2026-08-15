@@ -25,22 +25,13 @@ export default function WatchCard({ watch }: { watch: Watch }) {
     >
       {/* Watch Photo & Badges */}
       <div className="relative flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-brand-paper to-slate-100 overflow-hidden">
-        {watch.photos[0] ? (
-          <Image
-            src={watch.photos[0]}
-            alt={`${watch.brand} ${watch.model}`}
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center text-slate-400 gap-1">
-            <svg className="h-10 w-10 stroke-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span className="text-xs uppercase tracking-wider font-medium font-mono">No photo available</span>
-          </div>
-        )}
+        <Image
+          src={watch.photos[0] || '/images/placeholder-watch.svg'}
+          alt={`${watch.brand} ${watch.model}`}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
 
         {/* Passport Ledger Verified Badge */}
         {watch.passport && (

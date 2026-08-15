@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
@@ -69,16 +71,13 @@ export default async function WatchDetailPage({
         {/* Left Column: Photo Gallery & Badges */}
         <section className="space-y-4">
           <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm group">
-            {watch.photos[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={watch.photos[0]}
-                alt={`${watch.brand} ${watch.model}`}
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <span className="text-sm font-mono text-slate-400">No photo available</span>
-            )}
+            <Image
+              src={watch.photos[0] || '/images/placeholder-watch.svg'}
+              alt={`${watch.brand} ${watch.model}`}
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
             
             {/* Authenticated Passport Badge */}
             {watch.passport && (
