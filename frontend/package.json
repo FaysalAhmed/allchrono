@@ -1,6 +1,6 @@
 {
   "name": "allchrono-frontend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AllChrono frontend - Next.js App Router + TypeScript + Tailwind",
   "author": "Faysal Ahmed",
   "private": true,
