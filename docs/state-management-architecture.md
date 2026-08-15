@@ -10,11 +10,11 @@ State management in **AllChrono** is split between the **Frontend (Next.js)** an
 
 ```mermaid
 flowchart TD
-    subgraph Frontend State Layers
-        RSC[Next.js Server Components / RSC] -->|URL Query Params page, status| CatalogPage[Catalogue Page]
-        LocalState[React Component useState / useCallback] -->|Transient Form & UI State| Forms[LoginForm / SellerDashboard / FundEscrowForm]
-        EventBus[Window Event Bus: auth-change / storage] -->|Reactive Auth Sync| Header[Header / AuthStatus / RequireAuth]
-        LocalStorage[Browser LocalStorage] -->|Persisted Credentials| StorageData[allchrono_token / allchrono_user]
+    subgraph FrontendState ["Frontend State Layers"]
+        RSC["Next.js Server Components / RSC"] -->|URL Query Params page, status| CatalogPage["Catalogue Page"]
+        LocalState["React Component useState / useCallback"] -->|Transient Form & UI State| Forms["LoginForm / SellerDashboard / FundEscrowForm"]
+        EventBus["Window Event Bus: auth-change / storage"] -->|Reactive Auth Sync| Header["Header / AuthStatus / RequireAuth"]
+        LocalStorage["Browser LocalStorage"] -->|Persisted Credentials| StorageData["allchrono_token / allchrono_user"]
     end
 ```
 
@@ -37,12 +37,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    subgraph Backend Domain State Layers
-        AppService[TradeApplicationService] -->|Hydrates| Aggregate[Trade Aggregate Root]
-        Aggregate -->|Validates Transition| Guard[TradeStateMachine Guard]
-        Guard -->|Applies In-Memory Mutation| State[TradeState Enum: 14 Lifecycle States]
-        State -->|Persists Atomically| DB[(PostgreSQL Database via Prisma)]
-        AppService -->|Publishes Events| EventBus[NestJS EventEmitter2: trade.state.changed]
+    subgraph BackendDomain ["Backend Domain State Layers"]
+        AppService["TradeApplicationService"] -->|Hydrates| Aggregate["Trade Aggregate Root"]
+        Aggregate -->|Validates Transition| Guard["TradeStateMachine Guard"]
+        Guard -->|Applies In-Memory Mutation| State["TradeState Enum: 14 Lifecycle States"]
+        State -->|Persists Atomically| DB[("PostgreSQL Database via Prisma")]
+        AppService -->|Publishes Events| EventBus["NestJS EventEmitter2: trade.state.changed"]
     end
 ```
 
@@ -104,23 +104,23 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Client[Client Request] --> Router{Request Type}
+    Client["Client Request"] --> Router{"Request Type"}
     
-    subgraph Command Path (Write / Mutate)
-        Router -->|POST / PUT / DELETE| Cmd[Command: e.g. FundEscrowCommand]
-        Cmd --> CmdHandler[Command Handler]
-        CmdHandler --> AggRoot[Trade Aggregate Root]
-        AggRoot --> StateGuard[TradeStateMachine Guard]
-        StateGuard --> DBPrimary[(PostgreSQL Primary DB)]
-        CmdHandler --> Outbox[Outbox Event Bus / Kafka]
+    subgraph CmdPath ["Command Path (Write / Mutate)"]
+        Router -->|POST / PUT / DELETE| Cmd["Command: e.g. FundEscrowCommand"]
+        Cmd --> CmdHandler["Command Handler"]
+        CmdHandler --> AggRoot["Trade Aggregate Root"]
+        AggRoot --> StateGuard["TradeStateMachine Guard"]
+        StateGuard --> DBPrimary[("PostgreSQL Primary DB")]
+        CmdHandler --> Outbox["Outbox Event Bus / Kafka"]
     end
     
-    subgraph Query Path (Read / Project)
-        Router -->|GET| Qry[Query: e.g. GetSellerTradeProjectionQuery]
-        Qry --> QryHandler[Query Handler]
-        QryHandler --> RoleMask[Role-Based Projection Formatter]
-        QryHandler --> RedisCache[(Redis Read Cache / Read Replicas)]
-        RedisCache --> ClientResp[Role-Masked Projection Response]
+    subgraph QryPath ["Query Path (Read / Project)"]
+        Router -->|GET| Qry["Query: e.g. GetSellerTradeProjectionQuery"]
+        Qry --> QryHandler["Query Handler"]
+        QryHandler --> RoleMask["Role-Based Projection Formatter"]
+        QryHandler --> RedisCache[("Redis Read Cache / Read Replicas")]
+        RedisCache --> ClientResp["Role-Masked Projection Response"]
     end
     
     Outbox -.->|Async Update| RedisCache
