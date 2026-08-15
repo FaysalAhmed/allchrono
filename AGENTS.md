@@ -24,8 +24,8 @@ git checkout master && git merge --no-ff hotfix/1.0.1 && git push            # f
 - Merge with `--no-ff` to preserve branch history
 - Run tests before merging; CI must pass
 - Tag releases on `master`: `git tag -a v1.0.0 -m "release" && git push --tags`
-- Always switch to a suitable `feature/*` branch (or create one off `develop`) before running `git add`, `git commit`, and `git push`; NEVER commit or push directly to `master`.
-- **Codebase Updates & PR Automation**: When asked to make any update to the codebase, create a new `feature/*` branch (off `develop`) or switch to an existing related feature branch. Upon completing the work (`git add`, `git commit`, `git push`), automatically create a Pull Request targeting `develop` (e.g. `gh pr create --base develop`), or verify and update the existing PR if one already exists for that branch.
+- **Mandatory GitFlow Execution**: Whenever making any changes or edits to files in this project, ALWAYS utilize GitFlow. Create a new `feature/*` branch off `develop` (or switch to an existing related feature branch), perform the file updates on that branch, commit (`git add`, `git commit`), push to remote (`git push -u origin feature/...`), and create a Pull Request targeting `develop` (e.g., `gh pr create --base develop`).
+- NEVER commit or push directly to `master` or `develop`.
 
 ## Do Not
 - Push directly to `master` or `develop` without a PR
