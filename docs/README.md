@@ -12,6 +12,11 @@ docs/
 ├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
 ├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
 ├── project-overview.md                 <-- Comprehensive System Overview & Features
+├── code-review-and-audit-report.md    <-- Repository Code Review & Technical Audit Findings
+├── state-management-architecture.md   <-- Frontend & Backend State Management Architecture
+├── scaling-roadmap-1m-users.md         <-- Blueprint & Architecture Roadmap for 1M Users
+├── trade-aggregate-root-pattern.md    <-- DDD Trade Aggregate Root Design Analysis
+├── idempotency-key-localstorage-analysis.md <-- LocalStorage Idempotency Key Evaluation
 ├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
 ├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
 ├── ui-features/                        <-- UI Consoles, APIs & Feature Walkthroughs
