@@ -10,25 +10,25 @@ This document outlines the end-to-end technical strategy to scale **AllChrono** 
 
 ```mermaid
 flowchart TD
-    Client[Client Browsers / Apps] --> CDN[Cloudflare Edge CDN / WAF]
-    CDN --> Gateway[NGINX / AWS ALB Gateway]
+    Client["Client Browsers / Apps"] --> CDN["Cloudflare Edge CDN / WAF"]
+    CDN --> Gateway["NGINX / AWS ALB Gateway"]
     
-    subgraph K8s [Kubernetes API Cluster (HPA Auto-scaling)]
-        Gateway --> ReadPods[Read Pods: Catalogue & Public Passport]
-        Gateway --> WritePods[Write Pods: Trading & Escrow]
+    subgraph K8s ["Kubernetes API Cluster (HPA Auto-scaling)"]
+        Gateway --> ReadPods["Read Pods: Catalogue & Public Passport"]
+        Gateway --> WritePods["Write Pods: Trading & Escrow"]
     end
 
-    ReadPods --> RedisCache[(Redis Cluster: O(1) Passport Cache & Session)]
+    ReadPods --> RedisCache[("Redis Cluster: O(1) Passport Cache & Session")]
     WritePods --> RedisCache
     
-    WritePods --> Kafka[Kafka / BullMQ Event Bus]
-    Kafka --> Workers[Background Worker Pods: Notifications & Ledger Audits]
+    WritePods --> Kafka["Kafka / BullMQ Event Bus"]
+    Kafka --> Workers["Background Worker Pods: Notifications & Ledger Audits"]
     
-    ReadPods --> PgBouncer[PgBouncer Connection Pooler]
+    ReadPods --> PgBouncer["PgBouncer Connection Pooler"]
     WritePods --> PgBouncer
     
-    PgBouncer --> PrimaryDB[(PostgreSQL Primary: Writes)]
-    PgBouncer --> ReplicaDB[(PostgreSQL Read Replicas: 3x Nodes)]
+    PgBouncer --> PrimaryDB[("PostgreSQL Primary: Writes")]
+    PgBouncer --> ReplicaDB[("PostgreSQL Read Replicas: 3x Nodes")]
 ```
 
 ---
