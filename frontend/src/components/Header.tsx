@@ -1,26 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthStatus } from './AuthStatus';
 import AdminNavLink from './AdminNavLink';
 import { getAuthUser, onAuthChange, AuthUser } from '@/lib/api';
 
-export default function Header() {
-  const [user, setUser] = useState<AuthUser | null>(null);
+function HeaderSearchBar() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
 
-  const syncUser = useCallback(() => {
-    setUser(getAuthUser());
-  }, []);
-
   useEffect(() => {
-    syncUser();
-    return onAuthChange(syncUser);
-  }, [syncUser]);
+    setSearchQuery(searchParams.get('q') || '');
+  }, [searchParams]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,24 +25,41 @@ export default function Header() {
     }
   };
 
-  const roles = user?.roles ?? [];
-  const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
-  const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
-
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { AuthStatus } from './AuthStatus';
-import AdminNavLink from './AdminNavLink';
-import { getAuthUser, onAuthChange, AuthUser } from '@/lib/api';
+  return (
+    <form onSubmit={handleSearchSubmit} className="hidden lg:flex flex-1 max-w-md relative">
+      <input
+        type="text"
+        placeholder="Search Rolex, Patek Philippe, Audemars Piguet, Ref #..."
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        className="w-full rounded border border-[#EAEAEA] bg-white py-2.5 pl-10 pr-10 text-sm text-brand-ink placeholder-slate-400 transition-all focus:border-brand-emerald-deep focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-emerald-deep"
+      />
+      <svg
+        className="absolute left-3.5 top-3 h-4 w-4 text-slate-400"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+      {searchQuery && (
+        <button
+          type="button"
+          onClick={() => {
+            setSearchQuery('');
+            router.push('/');
+          }}
+          className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600"
+        >
+          ✕
+        </button>
+      )}
+    </form>
+  );
+}
 
 export default function Header() {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
 
   const syncUser = useCallback(() => {
     setUser(getAuthUser());
@@ -58,15 +69,6 @@ export default function Header() {
     syncUser();
     return onAuthChange(syncUser);
   }, [syncUser]);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/?q=${encodeURIComponent(searchQuery.trim())}`);
-    } else {
-      router.push('/');
-    }
-  };
 
   const roles = user?.roles ?? [];
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
@@ -113,36 +115,12 @@ export default function Header() {
             </div>
           </Link>
 
-          {/* Quick Search Bar */}
-          <form onSubmit={handleSearchSubmit} className="hidden lg:flex flex-1 max-w-md relative">
-            <input
-              type="text"
-              placeholder="Search Rolex, Patek Philippe, Audemars Piguet, Ref #..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded border border-[#EAEAEA] bg-white py-2.5 pl-10 pr-10 text-sm text-brand-ink placeholder-slate-400 transition-all focus:border-brand-emerald-deep focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-emerald-deep"
-            />
-            <svg
-              className="absolute left-3.5 top-3 h-4 w-4 text-slate-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  router.push('/');
-                }}
-                className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            )}
-          </form>
+          {/* Quick Search Bar wrapped in Suspense */}
+          <Suspense fallback={
+            <div className="hidden lg:flex flex-1 max-w-md h-10 bg-white rounded border border-[#EAEAEA] animate-pulse" />
+          }>
+            <HeaderSearchBar />
+          </Suspense>
 
           {/* Nav Links */}
           <nav className="flex items-center gap-6 text-sm font-medium">
@@ -182,4 +160,3 @@ export default function Header() {
     </header>
   );
 }
-
