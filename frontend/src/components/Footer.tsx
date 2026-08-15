@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function Footer() {
   return (
@@ -64,16 +65,18 @@ export default function Footer() {
           {/* Brand Col */}
           <div className="lg:col-span-2 space-y-4">
             <Link href="/" className="inline-flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src="/logo/logo-only-ivory.svg"
                 alt="AllChrono mark"
+                width={32}
+                height={32}
                 className="h-8 w-auto"
               />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src="/logo/name-only-ivory.svg"
                 alt="AllChrono"
+                width={140}
+                height={22}
                 className="h-5 w-auto"
               />
             </Link>

@@ -52,76 +52,89 @@ export default async function WatchDetailPage({
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-      <section>
-        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
-          {watch.photos[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={watch.photos[0]}
-              alt={`${watch.brand} ${watch.model}`}
-              className="h-full w-full object-cover"
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr]">
+        <section>
+          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm">
+            {watch.photos[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={watch.photos[0]}
+                alt={`${watch.brand} ${watch.model}`}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="text-sm font-mono text-slate-400">No photo available</span>
+            )}
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-5">
+          <div>
+            <span className="font-body text-[11px] font-semibold tracking-[0.25em] uppercase text-brand-gold-muted block mb-1">
+              {watch.brand} · REF {watch.referenceNumber}
+            </span>
+            <h1 className="font-display text-4xl font-normal text-brand-emerald-deep leading-tight">
+              {watch.model}
+            </h1>
+          </div>
+
+          <div className="border-y border-[#EAEAEA] py-4 my-1 flex items-baseline justify-between">
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold block">Asking Price</span>
+              <p className="font-display text-3xl font-semibold text-brand-emerald-deep tracking-tight">
+                {formatPrice(watch.askingPrice)}
+              </p>
+            </div>
+            <span className="text-xs font-mono px-3 py-1 bg-brand-paper rounded border border-[#EAEAEA] text-brand-stone">
+              7% Commission Included
+            </span>
+          </div>
+
+          {watch.available && <BuyButton watchId={watch.id} />}
+
+          <dl className="grid grid-cols-2 gap-4 rounded border border-[#EAEAEA] bg-white p-5 text-sm shadow-sm">
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Condition</dt>
+              <dd className="font-medium text-brand-emerald-deep mt-0.5">{watch.condition}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Serial Number</dt>
+              <dd className="font-mono text-brand-emerald-deep mt-0.5">{watch.serialNumber}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Dealer / Seller</dt>
+              <dd className="text-brand-emerald-deep font-medium mt-0.5">
+                {watch.seller.firstName} {watch.seller.lastName}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Status</dt>
+              <dd className="text-brand-emerald-deep font-mono font-medium mt-0.5">{watch.status}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="lg:col-span-2 mt-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display text-2xl font-normal text-brand-emerald-deep">
+              Cryptographic Service Passport
+            </h2>
+            <span className="text-xs font-mono text-brand-gold-muted">Append-Only SHA-256 Ledger</span>
+          </div>
+          {passport ? (
+            <PassportChain
+              serial={passport.serial}
+              verified={passport.verified}
+              entries={passport.entries}
             />
           ) : (
-            <span className="text-sm text-slate-400">No photo</span>
+            <p className="rounded border border-[#EAEAEA] bg-white p-5 text-sm text-slate-500 font-sans">
+              Passport history is unavailable for this watch.
+            </p>
           )}
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <div>
-          <p className="text-sm uppercase tracking-wide text-slate-500">
-            {watch.brand} · Ref {watch.referenceNumber}
-          </p>
-          <h1 className="text-3xl font-semibold text-slate-900">
-            {watch.model}
-          </h1>
-        </div>
-
-        <p className="text-2xl font-semibold text-slate-900">
-          {formatPrice(watch.askingPrice)}
-        </p>
-
-        {watch.available && <BuyButton watchId={watch.id} />}
-
-        <dl className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-sm">
-          <div>
-            <dt className="text-slate-500">Condition</dt>
-            <dd className="font-medium text-slate-900">{watch.condition}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Serial</dt>
-            <dd className="font-mono text-slate-900">{watch.serialNumber}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Seller</dt>
-            <dd className="text-slate-900">
-              {watch.seller.firstName} {watch.seller.lastName}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Status</dt>
-            <dd className="text-slate-900">{watch.status}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="lg:col-span-2">
-        <h2 className="mb-4 text-xl font-semibold text-slate-900">
-          Service Passport
-        </h2>
-        {passport ? (
-          <PassportChain
-            serial={passport.serial}
-            verified={passport.verified}
-            entries={passport.entries}
-          />
-        ) : (
-          <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">
-            Passport history is unavailable for this watch.
-          </p>
-        )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

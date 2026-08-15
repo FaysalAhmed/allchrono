@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { Watch } from '@/lib/api';
 
 export function formatPrice(value: number): string {
@@ -25,10 +26,11 @@ export default function WatchCard({ watch }: { watch: Watch }) {
       {/* Watch Photo & Badges */}
       <div className="relative flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-brand-paper to-slate-100 overflow-hidden">
         {watch.photos[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={watch.photos[0]}
             alt={`${watch.brand} ${watch.model}`}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
