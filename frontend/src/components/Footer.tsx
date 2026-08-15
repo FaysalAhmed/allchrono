@@ -63,9 +63,19 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-5">
           {/* Brand Col */}
           <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-brand-ivory font-display">
-              <span className="flex h-8 w-8 items-center justify-center rounded bg-brand-emerald-mid text-brand-gold text-sm font-sans font-bold border border-brand-gold-muted/40">AC</span>
-              <span>All<span className="text-brand-gold">Chrono</span></span>
+            <Link href="/" className="inline-flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo/logo-only-ivory.svg"
+                alt="AllChrono mark"
+                className="h-8 w-auto"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo/name-only-ivory.svg"
+                alt="AllChrono"
+                className="h-5 w-auto"
+              />
             </Link>
             <p className="max-w-sm text-xs leading-relaxed text-slate-300 font-sans">
               Watchmaker-led authentication, escrow-secured settlement, and insurance-backed certificates — engineered into a single execution layer for global luxury watch trading.

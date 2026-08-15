@@ -102,17 +102,18 @@ export default function Header() {
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
           {/* Logo & Brand */}
           <Link href="/" className="flex items-center gap-3 shrink-0 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded bg-brand-emerald-deep font-serif text-xl font-bold text-brand-gold shadow-sm transition-transform group-hover:scale-105">
-              AC
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display text-2xl font-semibold tracking-tight text-brand-emerald-deep leading-none">
-                All<span className="text-brand-gold font-normal">Chrono</span>
-              </span>
-              <span className="text-[9px] uppercase tracking-[0.25em] text-brand-stone font-semibold mt-1">
-                Global Watch Infrastructure
-              </span>
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo/log-only-deep-green.svg"
+              alt="AllChrono mark"
+              className="h-10 w-auto transition-transform group-hover:scale-105"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo/name-only-deep-green.svg"
+              alt="AllChrono"
+              className="h-5 w-auto"
+            />
           </Link>
 
           {/* Quick Search Bar wrapped in Suspense */}
