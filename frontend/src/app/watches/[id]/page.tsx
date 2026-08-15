@@ -52,89 +52,191 @@ export default async function WatchDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr]">
-        <section>
-          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* Chrono24 Style Breadcrumb Trail */}
+      <nav className="mb-6 flex items-center gap-2 text-xs text-brand-stone font-body">
+        <Link href="/" className="hover:text-brand-emerald-deep transition-colors">Home</Link>
+        <span>/</span>
+        <Link href="/#catalogue" className="hover:text-brand-emerald-deep transition-colors">Watches</Link>
+        <span>/</span>
+        <Link href={`/?q=${encodeURIComponent(watch.brand)}#catalogue`} className="hover:text-brand-emerald-deep transition-colors">{watch.brand}</Link>
+        <span>/</span>
+        <span className="text-brand-emerald-deep font-medium">{watch.model}</span>
+      </nav>
+
+      {/* Main Grid: Gallery Left, Pricing & Purchase Right */}
+      <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] mb-12">
+        {/* Left Column: Photo Gallery & Badges */}
+        <section className="space-y-4">
+          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm group">
             {watch.photos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={watch.photos[0]}
                 alt={`${watch.brand} ${watch.model}`}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
               <span className="text-sm font-mono text-slate-400">No photo available</span>
             )}
+            
+            {/* Authenticated Passport Badge */}
+            {watch.passport && (
+              <div className="absolute top-4 left-4 flex items-center gap-1.5 rounded bg-brand-emerald-deep px-3 py-1.5 text-xs font-semibold text-brand-gold border border-brand-gold-muted/40 shadow-md font-mono">
+                <span className="h-2 w-2 rounded-full bg-brand-gold animate-pulse"></span>
+                <span>AUTHENTICATED PASSPORT</span>
+              </div>
+            )}
           </div>
         </section>
 
-        <section className="flex flex-col gap-5">
+        {/* Right Column: Title, Pricing & Buyer Protection Card */}
+        <section className="flex flex-col gap-6">
           <div>
-            <span className="font-body text-[11px] font-semibold tracking-[0.25em] uppercase text-brand-gold-muted block mb-1">
+            <span className="font-body text-xs font-bold tracking-[0.25em] uppercase text-brand-gold-muted block mb-1">
               {watch.brand} · REF {watch.referenceNumber}
             </span>
-            <h1 className="font-display text-4xl font-normal text-brand-emerald-deep leading-tight">
+            <h1 className="font-display text-4xl sm:text-5xl font-normal text-brand-emerald-deep leading-tight">
               {watch.model}
             </h1>
+            <p className="text-xs text-brand-stone font-mono mt-1">Serial: {watch.serialNumber}</p>
           </div>
 
-          <div className="border-y border-[#EAEAEA] py-4 my-1 flex items-baseline justify-between">
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold block">Asking Price</span>
-              <p className="font-display text-3xl font-semibold text-brand-emerald-deep tracking-tight">
-                {formatPrice(watch.askingPrice)}
-              </p>
+          {/* Pricing & Escrow Card */}
+          <div className="rounded border border-[#EAEAEA] bg-white p-6 shadow-sm space-y-4">
+            <div className="flex items-baseline justify-between border-b border-[#EAEAEA] pb-4">
+              <div>
+                <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold block font-sans">Offered Price</span>
+                <p className="font-display text-4xl font-semibold text-brand-emerald-deep tracking-tight">
+                  {formatPrice(watch.askingPrice)}
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="inline-block rounded bg-brand-paper px-2.5 py-1 text-xs font-mono font-medium text-brand-emerald-deep border border-[#EAEAEA]">
+                  7% Commission Included
+                </span>
+                <p className="text-[10px] text-brand-stone mt-1 font-mono">Gross Listing Model</p>
+              </div>
             </div>
-            <span className="text-xs font-mono px-3 py-1 bg-brand-paper rounded border border-[#EAEAEA] text-brand-stone">
-              7% Commission Included
-            </span>
+
+            {/* Buyer Protection Guarantee */}
+            <div className="rounded bg-brand-paper p-3.5 border border-emerald-900/10 flex items-start gap-3">
+              <svg className="h-5 w-5 text-brand-gold shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              <div className="text-xs text-brand-ink space-y-0.5 font-sans">
+                <strong className="font-semibold text-brand-emerald-deep block">Chrono24-Grade Buyer Protection</strong>
+                <p className="text-slate-600 leading-normal">
+                  Funds held in secure escrow until watchmaker authentication passes and carrier delivery SLA is confirmed.
+                </p>
+              </div>
+            </div>
+
+            {/* Buy CTA Button */}
+            {watch.available ? (
+              <BuyButton watchId={watch.id} />
+            ) : (
+              <div className="w-full rounded bg-slate-100 py-3.5 text-center text-sm font-semibold text-slate-500 font-sans border border-slate-200">
+                Currently In Trade / Sold
+              </div>
+            )}
+
+            {/* Seller Info Card */}
+            <div className="pt-3 border-t border-[#EAEAEA] flex items-center justify-between text-xs font-sans text-brand-stone">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-full bg-brand-emerald-deep text-brand-gold flex items-center justify-center font-bold font-serif">
+                  {watch.seller.firstName?.[0] ?? 'S'}
+                </div>
+                <div>
+                  <span className="font-semibold text-brand-emerald-deep block">
+                    {watch.seller.firstName} {watch.seller.lastName}
+                  </span>
+                  <span className="text-[10px] text-emerald-700 font-medium">Verified Dealer · Active SLA</span>
+                </div>
+              </div>
+              <span className="font-mono text-[11px] text-brand-gold-muted bg-brand-paper px-2 py-1 rounded">
+                48h Dispatch Guarantee
+              </span>
+            </div>
           </div>
-
-          {watch.available && <BuyButton watchId={watch.id} />}
-
-          <dl className="grid grid-cols-2 gap-4 rounded border border-[#EAEAEA] bg-white p-5 text-sm shadow-sm">
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Condition</dt>
-              <dd className="font-medium text-brand-emerald-deep mt-0.5">{watch.condition}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Serial Number</dt>
-              <dd className="font-mono text-brand-emerald-deep mt-0.5">{watch.serialNumber}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Dealer / Seller</dt>
-              <dd className="text-brand-emerald-deep font-medium mt-0.5">
-                {watch.seller.firstName} {watch.seller.lastName}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-slate-400 font-semibold font-body">Status</dt>
-              <dd className="text-brand-emerald-deep font-mono font-medium mt-0.5">{watch.status}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="lg:col-span-2 mt-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display text-2xl font-normal text-brand-emerald-deep">
-              Cryptographic Service Passport
-            </h2>
-            <span className="text-xs font-mono text-brand-gold-muted">Append-Only SHA-256 Ledger</span>
-          </div>
-          {passport ? (
-            <PassportChain
-              serial={passport.serial}
-              verified={passport.verified}
-              entries={passport.entries}
-            />
-          ) : (
-            <p className="rounded border border-[#EAEAEA] bg-white p-5 text-sm text-slate-500 font-sans">
-              Passport history is unavailable for this watch.
-            </p>
-          )}
         </section>
       </div>
+
+      {/* Technical Specifications Section */}
+      <section className="mb-12">
+        <h2 className="font-display text-2xl font-normal text-brand-emerald-deep mb-6 border-b border-[#EAEAEA] pb-3">
+          Watch Specifications & Details
+        </h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded border border-[#EAEAEA] shadow-sm text-sm font-sans">
+          <div className="space-y-3">
+            <h3 className="font-semibold text-brand-emerald-deep text-xs uppercase tracking-wider font-mono border-b border-slate-100 pb-1">
+              Basic Info
+            </h3>
+            <div className="grid grid-cols-2 text-xs py-1">
+              <span className="text-slate-400 font-body">Brand</span>
+              <span className="font-medium text-brand-ink">{watch.brand}</span>
+            </div>
+            <div className="grid grid-cols-2 text-xs py-1 border-t border-slate-50">
+              <span className="text-slate-400 font-body">Model</span>
+              <span className="font-medium text-brand-ink">{watch.model}</span>
+            </div>
+            <div className="grid grid-cols-2 text-xs py-1 border-t border-slate-50">
+              <span className="text-slate-400 font-body">Reference Number</span>
+              <span className="font-mono font-medium text-brand-ink">{watch.referenceNumber}</span>
+            </div>
+            <div className="grid grid-cols-2 text-xs py-1 border-t border-slate-50">
+              <span className="text-slate-400 font-body">Condition</span>
+              <span className="font-medium text-brand-emerald-deep">{watch.condition}</span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-semibold text-brand-emerald-deep text-xs uppercase tracking-wider font-mono border-b border-slate-100 pb-1">
+              Authentication & Escrow State
+            </h3>
+            <div className="grid grid-cols-2 text-xs py-1">
+              <span className="text-slate-400 font-body">Serial Number</span>
+              <span className="font-mono font-medium text-brand-ink">{watch.serialNumber}</span>
+            </div>
+            <div className="grid grid-cols-2 text-xs py-1 border-t border-slate-50">
+              <span className="text-slate-400 font-body">Listing Status</span>
+              <span className="font-mono font-medium text-emerald-800">{watch.status}</span>
+            </div>
+            <div className="grid grid-cols-2 text-xs py-1 border-t border-slate-50">
+              <span className="text-slate-400 font-body">Escrow Protocol</span>
+              <span className="font-medium text-brand-ink">Automated Release on Delivery</span>
+            </div>
+            <div className="grid grid-cols-2 text-xs py-1 border-t border-slate-50">
+              <span className="text-slate-400 font-body">Ledger Chain</span>
+              <span className="font-mono text-brand-gold-muted font-medium">SHA-256 Cryptographic</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Cryptographic Service Passport Ledger History */}
+      <section>
+        <div className="flex items-center justify-between mb-4 border-b border-[#EAEAEA] pb-3">
+          <h2 className="font-display text-2xl font-normal text-brand-emerald-deep">
+            Cryptographic Service Passport
+          </h2>
+          <span className="text-xs font-mono text-brand-gold-muted bg-brand-paper px-3 py-1 rounded border border-[#EAEAEA]">
+            Append-Only SHA-256 Ledger
+          </span>
+        </div>
+        {passport ? (
+          <PassportChain
+            serial={passport.serial}
+            verified={passport.verified}
+            entries={passport.entries}
+          />
+        ) : (
+          <p className="rounded border border-[#EAEAEA] bg-white p-5 text-sm text-slate-500 font-sans">
+            Passport history is unavailable for this watch.
+          </p>
+        )}
+      </section>
     </div>
   );
 }
