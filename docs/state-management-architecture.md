@@ -93,3 +93,141 @@ flowchart TD
 2. **In-Memory Aggregate Hydration Overhead**:
    - **Problem**: Fetching full relational joins (`TRADE_INCLUDE`) to hydrate the aggregate root on every state action becomes expensive as dataset size grows.
    - **Solution**: Implement **CQRS (Command Query Responsibility Segregation)** — use lightweight entity queries for state transitions (Commands) and read-optimized cached projections for API responses (Queries).
+
+---
+
+## 4. Deep-Dive: Command Query Responsibility Segregation (CQRS) Architecture
+
+### A. What is CQRS?
+
+**Command Query Responsibility Segregation (CQRS)** is an architectural pattern that strictly separates state-mutating operations (**Commands**) from data-fetching operations (**Queries**).
+
+```mermaid
+flowchart TD
+    Client[Client Request] --> Router{Request Type}
+    
+    subgraph Command Path (Write / Mutate)
+        Router -->|POST / PUT / DELETE| Cmd[Command: e.g. FundEscrowCommand]
+        Cmd --> CmdHandler[Command Handler]
+        CmdHandler --> AggRoot[Trade Aggregate Root]
+        AggRoot --> StateGuard[TradeStateMachine Guard]
+        StateGuard --> DBPrimary[(PostgreSQL Primary DB)]
+        CmdHandler --> Outbox[Outbox Event Bus / Kafka]
+    end
+    
+    subgraph Query Path (Read / Project)
+        Router -->|GET| Qry[Query: e.g. GetSellerTradeProjectionQuery]
+        Qry --> QryHandler[Query Handler]
+        QryHandler --> RoleMask[Role-Based Projection Formatter]
+        QryHandler --> RedisCache[(Redis Read Cache / Read Replicas)]
+        RedisCache --> ClientResp[Role-Masked Projection Response]
+    end
+    
+    Outbox -.->|Async Update| RedisCache
+```
+
+---
+
+### B. Command Path (Write Side) vs. Query Path (Read Side)
+
+| Aspect | Command Path (Write Side) | Query Path (Read Side) |
+|---|---|---|
+| **Goal** | Enforce business rules & state invariants | Fast, role-masked data retrieval |
+| **Model** | [`Trade`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/domain/trade.ts) Aggregate Root | [`formatTradeProjection()`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/src/trading/domain/trade-projection.ts) Role Views |
+| **Input** | `FundEscrowCommand`, `MarkShippedCommand` | `GetTradeQuery(tradeId, callerId)` |
+| **Validation** | `TradeStateMachine.assertTransition()` | Role authorization guards |
+| **Data Fetching** | Minimal DB query (ID + State + Amounts) | Pre-computed DTO or Redis cache |
+| **Side Effects** | Database mutation + Domain Events | Zero side-effects (Pure Read) |
+
+---
+
+### C. Code Example: Segregating Command & Query
+
+#### 1. Command Side Example (Write Path)
+Commands are lightweight DTOs containing intent. The handler loads only the essential fields needed for aggregate invariant validation:
+
+```typescript
+// backend/src/trading/commands/mark-shipped.command.ts
+export class MarkTradeShippedCommand {
+  constructor(
+    public readonly tradeId: string,
+    public readonly trackingNumber: string,
+    public readonly sellerId: string,
+  ) {}
+}
+
+// Command Handler: Only loads minimal trade aggregate, validates, and persists
+@CommandHandler(MarkTradeShippedCommand)
+export class MarkTradeShippedHandler {
+  constructor(private readonly prisma: PrismaService, private readonly events: EventBus) {}
+
+  async execute(command: MarkTradeShippedCommand) {
+    const record = await this.prisma.trade.findUniqueOrThrow({
+      where: { id: command.tradeId },
+      select: { id: true, state: true, sellerId: true, watchId: true },
+    });
+
+    const aggregate = Trade.fromRecord(record as any);
+    aggregate.markShipped(command.trackingNumber); // Validates transition guard
+
+    await this.prisma.trade.update({
+      where: { id: command.tradeId },
+      data: {
+        state: aggregate.getState(),
+        trackingNumber: aggregate.getTrackingNumber(),
+        shippedAt: aggregate.getShippedAt(),
+      },
+    });
+
+    this.events.publish(new TradeShippedEvent(command.tradeId, command.trackingNumber));
+  }
+}
+```
+
+#### 2. Query Side Example (Read Path)
+Queries bypass aggregate hydration entirely. They fetch pre-formatted views directly from read replicas or Redis:
+
+```typescript
+// backend/src/trading/queries/get-trade-projection.query.ts
+export class GetTradeProjectionQuery {
+  constructor(
+    public readonly tradeId: string,
+    public readonly callerId?: string,
+    public readonly asAdmin = false,
+  ) {}
+}
+
+@QueryHandler(GetTradeProjectionQuery)
+export class GetTradeProjectionHandler {
+  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService) {}
+
+  async execute(query: GetTradeProjectionQuery) {
+    // 1. Try O(1) Redis read cache hit
+    const cacheKey = `trade:projection:${query.tradeId}:${query.callerId ?? 'anon'}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    // 2. Query read replica directly with role-masked SELECT
+    const trade = await this.prisma.trade.findUniqueOrThrow({
+      where: { id: query.tradeId },
+      include: TRADE_INCLUDE,
+    });
+
+    const projection = formatTradeProjection(trade, query.callerId, query.asAdmin);
+    await this.redis.set(cacheKey, JSON.stringify(projection), 'EX', 300);
+
+    return projection;
+  }
+}
+```
+
+---
+
+### D. Why CQRS Excels in AllChrono
+
+1. **Payment Isolation by Design**:
+   The spec mandates that neither the buyer nor seller sees the other party's payment details. CQRS guarantees that Query handlers project role-masked views (`SELLER` projection vs `BUYER` projection) without risk of leaking sensitive aggregate data.
+
+2. **Independent Scaling**:
+   Read traffic (`GET /watches`, `GET /passport/*`) outnumbers write operations (`POST /trades/*`) by 100:1. CQRS allows scaling Query handlers on Read Replicas/Redis caches while keeping Command handlers isolated on PostgreSQL Primary.
+
