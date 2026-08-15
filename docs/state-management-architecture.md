@@ -63,3 +63,33 @@ flowchart TD
 
 5. **Asynchronous Module Event Bus (`@nestjs/event-emitter`)**:
    - Emits internal domain events (`trade.state.changed`, `trade.funded`, `trade.shipped`) to decouple notifications, logging, and audit triggers across NestJS modules.
+
+---
+
+## 3. Limitations & Production Solutions
+
+### A. Frontend Limitations & Solutions
+
+1. **`localStorage` XSS Vulnerability**:
+   - **Problem**: Tokens stored in `localStorage` are vulnerable to XSS script injection.
+   - **Solution**: Replace `localStorage` token storage with **HTTP-Only, SameSite=Strict cookies**. JavaScript code cannot read HTTP-only cookies, eliminating XSS token theft.
+
+2. **No Edge Middleware Server-Side Route Guarding**:
+   - **Problem**: Client-side `RequireAuth` checks `localStorage` after JS hydrates in the browser, creating potential content flashes.
+   - **Solution**: Implement **Next.js Edge Middleware (`middleware.ts`)** to read HTTP-only cookies on every request at the edge layer and perform server-side redirects before HTML reaches the browser.
+
+3. **Window Event Bus Scalability**:
+   - **Problem**: `window.dispatchEvent(new CustomEvent('auth-change'))` works for local tab events, but lacks automatic background refetching, caching, or multi-tab syncing.
+   - **Solution**: Introduce **TanStack Query (React Query)** or **SWR** for server-state caching and invalidation, combined with **Zustand** for client UI state.
+
+---
+
+### B. Backend Limitations & Solutions
+
+1. **In-Process Single-Instance Event Emitter**:
+   - **Problem**: NestJS `EventEmitter2` broadcasts events in Node.js process memory. If the process crashes or scales horizontally across 10 pods, events cannot cross container boundaries and risk being lost during server crashes.
+   - **Solution**: Implement the **Transactional Outbox Pattern** alongside an external message broker (**Apache Kafka** or **BullMQ on Redis**). Write domain events to an `outbox_events` table inside the Prisma transaction, then asynchronous worker services publish them reliably to Kafka.
+
+2. **In-Memory Aggregate Hydration Overhead**:
+   - **Problem**: Fetching full relational joins (`TRADE_INCLUDE`) to hydrate the aggregate root on every state action becomes expensive as dataset size grows.
+   - **Solution**: Implement **CQRS (Command Query Responsibility Segregation)** — use lightweight entity queries for state transitions (Commands) and read-optimized cached projections for API responses (Queries).
