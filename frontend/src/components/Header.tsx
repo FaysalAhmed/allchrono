@@ -19,9 +19,9 @@ function HeaderSearchBar() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      router.push(`/?q=${encodeURIComponent(searchQuery.trim())}`);
+      router.push(`/?q=${encodeURIComponent(searchQuery.trim())}#catalogue`);
     } else {
-      router.push('/');
+      router.push('/#catalogue');
     }
   };
 
@@ -47,7 +47,7 @@ function HeaderSearchBar() {
           type="button"
           onClick={() => {
             setSearchQuery('');
-            router.push('/');
+            router.push('/#catalogue');
           }}
           className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600"
         >

@@ -58,7 +58,7 @@ export default async function CataloguePage({
     if (status) params.set('status', status);
     if (searchQuery) params.set('q', searchQuery);
     const qs = params.toString();
-    return qs ? `/?${qs}` : '/';
+    return qs ? `/?${qs}#catalogue` : '/#catalogue';
   };
 
   const statusHref = (newStatus?: string) => {
@@ -66,11 +66,11 @@ export default async function CataloguePage({
     if (newStatus) params.set('status', newStatus);
     if (searchQuery) params.set('q', searchQuery);
     const qs = params.toString();
-    return qs ? `/?${qs}` : '/';
+    return qs ? `/?${qs}#catalogue` : '/#catalogue';
   };
 
   return (
-    <div className="pb-16 bg-brand-canvas">
+    <div className="pb-16 bg-brand-canvas scroll-smooth">
       {/* AllChrono Official Hero Header Section */}
       <section className="relative overflow-hidden bg-brand-emerald-deep text-white py-20 px-4 sm:px-6 lg:px-8 mb-12 shadow-xl border-b border-emerald-900/40">
         <div className="relative mx-auto max-w-5xl text-center">
@@ -99,7 +99,7 @@ export default async function CataloguePage({
             {POPULAR_BRANDS.map((brand) => (
               <Link
                 key={brand}
-                href={`/?q=${encodeURIComponent(brand)}`}
+                href={`/?q=${encodeURIComponent(brand)}#catalogue`}
                 className={`rounded px-3.5 py-1.5 text-xs font-medium transition-all ${
                   searchQuery.toLowerCase() === brand.toLowerCase()
                     ? 'bg-brand-gold text-brand-emerald-deep font-semibold shadow-sm'
@@ -129,8 +129,8 @@ export default async function CataloguePage({
         </div>
       </section>
 
-      {/* Main Catalogue Container */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Main Catalogue Container with id="catalogue" */}
+      <div id="catalogue" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 scroll-mt-24">
         {/* Filter Controls Bar */}
         <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#EAEAEA] pb-5">
           <div>
