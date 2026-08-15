@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 export default function SellerLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return <RequireAuth>{children}</RequireAuth>;
+  return <RequireAuth allowedRoles={['SELLER', 'ADMIN']}>{children}</RequireAuth>;
 }

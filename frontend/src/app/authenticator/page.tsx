@@ -284,7 +284,7 @@ function AuthenticatorDashboard() {
 
 export default function AuthenticatorPage() {
   return (
-    <RequireAuth>
+    <RequireAuth allowedRoles={['AUTHENTICATOR', 'ADMIN']}>
       <AuthenticatorDashboard />
     </RequireAuth>
   );

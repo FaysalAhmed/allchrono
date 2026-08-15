@@ -1,15 +1,27 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AuthStatus } from './AuthStatus';
 import AdminNavLink from './AdminNavLink';
-
-const NAV_LINKS = [
-  { href: '/', label: 'Catalogue' },
-  { href: '/purchases', label: 'My Purchases' },
-  { href: '/seller', label: 'Seller Console' },
-  { href: '/authenticator', label: 'Authenticator Console' },
-];
+import { getAuthUser, onAuthChange, AuthUser } from '@/lib/api';
 
 export default function Header() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  const syncUser = useCallback(() => {
+    setUser(getAuthUser());
+  }, []);
+
+  useEffect(() => {
+    syncUser();
+    return onAuthChange(syncUser);
+  }, [syncUser]);
+
+  const roles = user?.roles ?? [];
+  const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
+  const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
+
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
@@ -17,15 +29,34 @@ export default function Header() {
           AllChrono
         </Link>
         <nav className="flex items-center gap-6 text-sm">
-          {NAV_LINKS.map((link) => (
+          <Link
+            href="/"
+            className="text-slate-600 transition-colors hover:text-brand-600"
+          >
+            Catalogue
+          </Link>
+          <Link
+            href="/purchases"
+            className="text-slate-600 transition-colors hover:text-brand-600"
+          >
+            My Purchases
+          </Link>
+          {(!user || isSeller) && (
             <Link
-              key={link.href}
-              href={link.href}
+              href="/seller"
               className="text-slate-600 transition-colors hover:text-brand-600"
             >
-              {link.label}
+              Seller Console
             </Link>
-          ))}
+          )}
+          {(!user || isAuthenticator) && (
+            <Link
+              href="/authenticator"
+              className="text-slate-600 transition-colors hover:text-brand-600"
+            >
+              Authenticator Console
+            </Link>
+          )}
           <AdminNavLink />
           <AuthStatus />
         </nav>

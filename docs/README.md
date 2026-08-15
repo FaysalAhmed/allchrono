@@ -12,6 +12,7 @@ docs/
 ├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
 ├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
 ├── project-overview.md                 <-- Comprehensive System Overview & Features
+├── code-review-and-audit-report.md    <-- Repository Code Review & Technical Audit Findings
 ├── state-management-architecture.md   <-- Frontend & Backend State Management Architecture
 ├── scaling-roadmap-1m-users.md         <-- Blueprint & Architecture Roadmap for 1M Users
 ├── trade-aggregate-root-pattern.md    <-- DDD Trade Aggregate Root Design Analysis
@@ -19,10 +20,15 @@ docs/
 ├── idempotency-key-localstorage-analysis.md <-- LocalStorage Idempotency Key Evaluation
 ├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
 ├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
-├── authenticator-console-ui.md        <-- Authenticator Console & Verification Workflow
-├── admin-console-actions.md           <-- Admin Console State-Action Permissions
-├── remove-quick-demo-login.md          <-- Removal of Quick Demo Login UI Guide
-├── human-readable-watch-urls.md        <-- Human-Readable Watch Slugs & Routing Architecture
+├── ui-features/                        <-- UI Consoles, APIs & Feature Walkthroughs
+│   ├── admin-console-actions.md        <-- Admin Console Permissions & Actions
+│   ├── api-swagger.md                  <-- Swagger / OpenAPI Endpoint Specifications
+│   ├── authenticator-console-ui.md     <-- Authenticator Console & Verdict Submission Workflow
+│   ├── buyer-purchases-dashboard.md    <-- Buyer Purchases Dashboard & Dispute CTAs
+│   ├── frontend-rbac-and-role-routing.md <-- Frontend RBAC & Role-Based Console Guard Architecture
+│   ├── human-readable-watch-urls.md     <-- Watch Slug Generation & Dual URL Routing
+│   ├── remove-quick-demo-login.md       <-- Removal of Quick Demo Login UI Guide
+│   └── user-role-header-display.md     <-- Role Header Display & RBAC UI Behavior
 │
 ├── adr/                                <-- Architectural Decision Records (ADRs)
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
