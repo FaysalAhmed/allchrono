@@ -10,6 +10,7 @@ Welcome to the **AllChrono** documentation portal. This directory contains the c
 docs/
 ├── README.md                           <-- (Master Documentation Portal - You are here)
 ├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
+├── release-notes-v1.1.0.md             <-- Release Notes for Version 1.1.0
 ├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
 ├── project-overview.md                 <-- Comprehensive System Overview & Features
 ├── code-review-and-audit-report.md    <-- Repository Code Review & Technical Audit Findings
