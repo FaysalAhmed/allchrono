@@ -99,7 +99,7 @@ export function SellerDashboard() {
     : watches;
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Seller Console</h1>

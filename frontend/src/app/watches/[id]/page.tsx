@@ -75,6 +75,7 @@ export default async function WatchDetailPage({
               src={watch.photos[0] || '/images/placeholder-watch.svg'}
               alt={`${watch.brand} ${watch.model}`}
               fill
+              unoptimized={!watch.photos[0] || watch.photos[0].includes('images.allchrono.dev')}
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />

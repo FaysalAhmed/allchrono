@@ -29,6 +29,7 @@ export default function WatchCard({ watch }: { watch: Watch }) {
           src={watch.photos[0] || '/images/placeholder-watch.svg'}
           alt={`${watch.brand} ${watch.model}`}
           fill
+          unoptimized={!watch.photos[0] || watch.photos[0].includes('images.allchrono.dev')}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
