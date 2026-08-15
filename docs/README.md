@@ -13,6 +13,9 @@ docs/
 ├── supplementary-documentation.md      <-- Combined Supplementary System Documentation
 ├── project-overview.md                 <-- Comprehensive System Overview & Features
 ├── code-review-and-audit-report.md    <-- Repository Code Review & Technical Audit Findings
+├── scaling-roadmap-1m-users.md         <-- Blueprint & Architecture Roadmap for 1M Users
+├── trade-aggregate-root-pattern.md    <-- DDD Trade Aggregate Root Design Analysis
+├── idempotency-key-localstorage-analysis.md <-- LocalStorage Idempotency Key Evaluation
 ├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
 ├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
 ├── authenticator-console-ui.md        <-- Authenticator Console & Verification Workflow
