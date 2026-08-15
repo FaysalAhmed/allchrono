@@ -16,6 +16,7 @@ docs/
 ├── state-management-architecture.md   <-- Frontend & Backend State Management Architecture
 ├── scaling-roadmap-1m-users.md         <-- Blueprint & Architecture Roadmap for 1M Users
 ├── trade-aggregate-root-pattern.md    <-- DDD Trade Aggregate Root Design Analysis
+├── idempotency-keys-explained.md       <-- Why We Use Idempotency Keys Specification
 ├── idempotency-key-localstorage-analysis.md <-- LocalStorage Idempotency Key Evaluation
 ├── improvements.md                     <-- Roadmap of Architecture & Code Improvements
 ├── passport-integrity-and-routing.md   <-- Passport Ledger Integrity & Slug Routing Analysis
@@ -33,6 +34,15 @@ docs/
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
 │   ├── 002-event-driven-state-transitions.md <-- Synchronous Aggregate State Machine Rationale
 │   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
+│
+├── passport/                           <-- Passport Ledger Subsystem Deep Dives
+│   ├── passport-append-locations.md     <-- Entry Append Locations Across Codebase
+│   ├── passport-creation-and-immutability.md <-- Header Creation vs. Append-Only Ledger Rules
+│   ├── passport-event-id-explanation.md <-- eventId Unique Idempotency Key Architecture
+│   ├── passport-idempotency-replayorconflict.md <-- replayOrConflict Deduplication Logic
+│   ├── passport-integrity-and-routing.md <-- Chain Verification & Hash Link Checks
+│   ├── passport-o1-read-cache-explained.md <-- O(1) Redis Read-Cache Architecture Explained SHA-256 Passport Ledger Specification
+│   └── redis-integration-proposal.md   <-- Redis Caching, Idempotency Locks & Pub/Sub Blueprint
 │
 ├── architecture/                       <-- Core Technical Specifications & Design Specs
 │   ├── architecture-evaluation.md      <-- Comprehensive Architectural Evaluation & DDD Reflection
