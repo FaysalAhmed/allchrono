@@ -3,12 +3,17 @@ import './globals.css';
 import Header from '@/components/Header';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
   title: {
     default: 'AllChrono | Verified Luxury Watch Marketplace',
     template: '%s | AllChrono',
   },
   description:
     'Buy and sell authenticated luxury watches with escrow-backed trades and an immutable service passport.',
+  openGraph: {
+    siteName: 'AllChrono',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({

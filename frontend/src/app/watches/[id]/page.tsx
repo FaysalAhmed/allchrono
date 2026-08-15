@@ -7,6 +7,8 @@ import type { LedgerEntry } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+
 export async function generateMetadata({
   params,
 }: {
@@ -14,9 +16,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   try {
     const watch = await api.getWatch(params.id);
+    const canonical = `${SITE_URL}/watches/${watch.slug ?? watch.id}`;
+    const description = `${watch.brand} ${watch.model} — ref ${watch.referenceNumber}, ${watch.condition} condition. Verified with a service passport on AllChrono.`;
     return {
       title: `${watch.brand} ${watch.model}`,
-      description: `${watch.brand} ${watch.model} — ref ${watch.referenceNumber}, ${watch.condition} condition. Verified with a service passport on AllChrono.`,
+      description,
+      alternates: { canonical },
+      openGraph: {
+        title: `${watch.brand} ${watch.model} | AllChrono`,
+        description,
+        url: canonical,
+        type: 'website',
+        images: watch.photos[0] ? [{ url: watch.photos[0] }] : undefined,
+      },
     };
   } catch {
     return { title: 'Watch not found' };
@@ -51,8 +63,33 @@ export default async function WatchDetailPage({
     passport = null;
   }
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: `${watch.brand} ${watch.model}`,
+    brand: { '@type': 'Brand', name: watch.brand },
+    sku: watch.referenceNumber,
+    mpn: watch.referenceNumber,
+    description: `${watch.brand} ${watch.model} — ref ${watch.referenceNumber}, ${watch.condition} condition. Verified with a service passport on AllChrono.`,
+    image: watch.photos[0] ? [watch.photos[0]] : undefined,
+    condition: 'https://schema.org/UsedCondition',
+    offers: {
+      '@type': 'Offer',
+      url: `${SITE_URL}/watches/${watch.slug ?? watch.id}`,
+      price: watch.askingPrice,
+      priceCurrency: 'USD',
+      availability: watch.available
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+    },
+  };
+
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <section>
         <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
           {watch.photos[0] ? (
