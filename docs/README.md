@@ -28,6 +28,15 @@ docs/
 │   ├── 002-event-driven-state-transitions.md <-- Synchronous Aggregate State Machine Rationale
 │   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
 │
+├── passport/                           <-- Passport Ledger Subsystem Deep Dives
+│   ├── passport-append-locations.md     <-- Entry Append Locations Across Codebase
+│   ├── passport-creation-and-immutability.md <-- Header Creation vs. Append-Only Ledger Rules
+│   ├── passport-event-id-explanation.md <-- eventId Unique Idempotency Key Architecture
+│   ├── passport-idempotency-replayorconflict.md <-- replayOrConflict Deduplication Logic
+│   ├── passport-integrity-and-routing.md <-- Chain Verification & Hash Link Checks
+│   ├── passport-o1-read-cache-explained.md <-- O(1) Redis Read-Cache Architecture Explained SHA-256 Passport Ledger Specification
+│   └── redis-integration-proposal.md   <-- Redis Caching, Idempotency Locks & Pub/Sub Blueprint
+│
 ├── architecture/                       <-- Core Technical Specifications & Design Specs
 │   ├── architecture-evaluation.md      <-- Comprehensive Architectural Evaluation & DDD Reflection
 │   ├── trade-state-machine.md          <-- 14-State Machine Specification & Mermaid Diagrams
