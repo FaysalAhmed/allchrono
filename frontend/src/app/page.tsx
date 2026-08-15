@@ -85,21 +85,6 @@ export default async function CataloguePage({
           Next
         </Link>
       </nav>
-
-      <details className="mt-8 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
-        <summary className="cursor-pointer font-medium text-slate-700">
-          API wiring
-        </summary>
-        <p className="mt-2">
-          This page is a Server Component rendering{' '}
-          <code className="rounded bg-slate-100 px-1">GET /watches</code> from{' '}
-          <code className="rounded bg-slate-100 px-1">
-            {process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'}
-          </code>
-          . Backend must be running — start it with{' '}
-          <code className="rounded bg-slate-100 px-1">docker compose up</code>.
-        </p>
-      </details>
     </div>
   );
 }
