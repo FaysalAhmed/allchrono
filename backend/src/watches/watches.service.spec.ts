@@ -239,4 +239,23 @@ describe('WatchesService', () => {
       );
     });
   });
+
+  describe('getBrands', () => {
+    it('returns distinct, sorted, non-empty brand strings', async () => {
+      prisma.watch.findMany.mockResolvedValue([
+        { brand: 'Rolex' },
+        { brand: 'Audemars Piguet' },
+        { brand: 'Rolex' },
+        { brand: '' },
+      ]);
+
+      const result = await service.getBrands();
+
+      expect(prisma.watch.findMany).toHaveBeenCalledWith({
+        select: { brand: true },
+        distinct: ['brand'],
+      });
+      expect(result).toEqual(['Audemars Piguet', 'Rolex']);
+    });
+  });
 });

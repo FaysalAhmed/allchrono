@@ -25,6 +25,7 @@ git checkout master && git merge --no-ff hotfix/1.0.1 && git push            # f
 - Run tests before merging; CI must pass
 - Tag releases on `master`: `git tag -a v1.0.0 -m "release" && git push --tags`
 - **Mandatory GitFlow Execution**: Whenever making any changes or edits to files in this project, ALWAYS utilize GitFlow. Create a new `feature/*` branch off `develop` (or switch to an existing related feature branch), perform the file updates on that branch, commit (`git add`, `git commit`), push to remote (`git push -u origin feature/...`), and create a Pull Request targeting `develop` (e.g., `gh pr create --base develop`).
+- **Mandatory PR Requirements**: EVERY Pull Request MUST include proper unit/integration test code covering all added or modified paths AND comprehensive Markdown documentation (`.md`) in `docs/`. NEVER create, submit, or merge any PR without proper test code and documentation.
 - NEVER commit or push directly to `master` or `develop`.
 
 ## Do Not
