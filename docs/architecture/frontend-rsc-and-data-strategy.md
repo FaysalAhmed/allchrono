@@ -209,4 +209,5 @@ components).** The tradeoff is a scope decision, not an oversight.
 
 *Related docs: [idempotent-escrow-funding.md](./idempotent-escrow-funding.md),
 [human-readable-watch-urls.md](../human-readable-watch-urls.md),
+[frontend-performance-optimization.md](./frontend-performance-optimization.md),
 [project-overview.md](../project-overview.md).*

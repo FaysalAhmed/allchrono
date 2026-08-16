@@ -152,6 +152,30 @@ This document outlines key technical, architectural, operational, and UX improve
 
 ---
 
+## ✅ 7. Implemented: Frontend Performance Optimization (issue #64)
+
+Shipped as PR targeting `develop`:
+
+- `next/image` across `WatchCard` and the watch-detail page (AVIF/WebP via
+  `images.formats`, `remotePatterns` allow-list, responsive `sizes`,
+  `minimumCacheTTL: 86400`, LCP `priority` preload for the first card + detail
+  photo).
+- `sharp` added for the production Image Optimization API (Next falls back to
+  a slower built-in encoder otherwise).
+- Immutable `Cache-Control` headers for static `public/` assets; confirmed the
+  built-in one-year immutable caching of hashed `/_next/static/` assets.
+- `compress: true` and `reactStrictMode: true` explicitly set; `swcMinify`
+  intentionally omitted (default in production; removed key in Next 16).
+- Render-blocking font reduction via self-hosted `next/font/google` Inter
+  (`display: swap`, `subsets: ['latin']`, CSS variable) — see the preload-link
+  caveat (React 18.3 lacks `preloadFont`) in
+  [frontend-performance-optimization.md](./architecture/frontend-performance-optimization.md).
+
+The Docker image (`node:22-alpine`) installs sharp's prebuilt musl binaries
+cleanly; the container serves SSR pages and AVIF images (200) on smoke test.
+
+---
+
 ## 🔗 Related Documentation
 * [System Walkthrough (`docs/walkthrough.md`)](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/docs/walkthrough.md)
 * [System Architecture Document (`docs/requirements/SAD.md`)](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/docs/requirements/SAD.md)
