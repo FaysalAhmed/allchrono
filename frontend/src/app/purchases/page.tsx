@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { RequireAuth } from '@/components/RequireAuth';
 import { api, getAuthToken, type Trade } from '@/lib/api';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 
 const ACTIVE_STATES = [
   'DRAFT',
@@ -100,7 +101,7 @@ function PurchasesDashboard() {
   );
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto">
+    <div className={`space-y-8 ${PAGE_CONTAINER_CLASS}`}>
       <div>
         <h1 className="text-3xl font-bold text-slate-900">My Purchases & Checkouts</h1>
         <p className="mt-1 text-slate-600">

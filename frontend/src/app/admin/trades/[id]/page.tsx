@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
 import type { PassportResponse, Trade } from '@/lib/api';
 import TradeStateBadge from '@/components/TradeStateBadge';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
 export default function AdminTradeDetailPage({
@@ -71,23 +72,27 @@ export default function AdminTradeDetailPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl p-8 text-center text-sm text-slate-500">
-        Loading admin trade view...
+      <div className={PAGE_CONTAINER_CLASS}>
+        <div className="mx-auto max-w-4xl p-8 text-center text-sm text-slate-500">
+          Loading admin trade view...
+        </div>
       </div>
     );
   }
 
   if (error || !trade) {
     return (
-      <div className="mx-auto max-w-4xl rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        <p className="font-bold">Error loading trade</p>
-        <p className="mt-1">{error ?? 'Trade not found'}</p>
-        <Link
-          href="/admin"
-          className="mt-4 inline-block font-medium text-brand-600 hover:underline"
-        >
-          &larr; Return to Admin Console
-        </Link>
+      <div className={PAGE_CONTAINER_CLASS}>
+        <div className="mx-auto max-w-4xl rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          <p className="font-bold">Error loading trade</p>
+          <p className="mt-1">{error ?? 'Trade not found'}</p>
+          <Link
+            href="/admin"
+            className="mt-4 inline-block font-medium text-brand-600 hover:underline"
+          >
+            &larr; Return to Admin Console
+          </Link>
+        </div>
       </div>
     );
   }
@@ -95,7 +100,7 @@ export default function AdminTradeDetailPage({
   const state = trade.state;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className={`space-y-8 ${PAGE_CONTAINER_CLASS}`}>
       <div className="flex items-center justify-between border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-3">

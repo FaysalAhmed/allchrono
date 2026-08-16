@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { RequireAuth } from '@/components/RequireAuth';
 import { api, getAuthToken, type Trade } from '@/lib/api';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 
 function AuthenticatorDashboard() {
   const [trades, setTrades] = useState<Trade[]>([]);
@@ -77,7 +78,7 @@ function AuthenticatorDashboard() {
   const otherTrades = (trades || []).filter((t) => t?.state !== 'PENDING_AUTH');
 
   return (
-    <div className="space-y-8">
+    <div className={`space-y-8 ${PAGE_CONTAINER_CLASS}`}>
       <div>
         <h1 className="text-3xl font-semibold text-slate-900">
           Authenticator Console

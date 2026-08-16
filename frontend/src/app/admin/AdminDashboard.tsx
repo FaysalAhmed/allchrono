@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
 import type { Trade } from '@/lib/api';
 import TradeStateBadge from '@/components/TradeStateBadge';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 
 const ACTIVE_STATES = [
   'DRAFT',
@@ -256,7 +257,7 @@ export function AdminDashboard() {
   const releasedCount = trades.filter((t) => t.state === 'RELEASED').length;
 
   return (
-    <div className="space-y-8">
+    <div className={`space-y-8 ${PAGE_CONTAINER_CLASS}`}>
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Admin Console</h1>
