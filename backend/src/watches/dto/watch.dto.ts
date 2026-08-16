@@ -9,6 +9,12 @@ export class WatchSellerDto {
 
   @ApiProperty()
   lastName: string;
+
+  @ApiProperty({
+    description: 'Seller KYC status — used for the verified-dealer badge',
+    example: 'VERIFIED',
+  })
+  kycStatus: string;
 }
 
 export class WatchPassportRefDto {
@@ -56,6 +62,70 @@ export class WatchDto {
 
   @ApiProperty({ description: 'Watch serial number / passport fingerprint' })
   serialNumber: string;
+
+  @ApiProperty({ description: 'Year the watch was produced', nullable: true })
+  yearOfProduction: number | null;
+
+  @ApiProperty({
+    description: 'Case material',
+    example: 'Stainless steel',
+    nullable: true,
+  })
+  caseMaterial: string | null;
+
+  @ApiProperty({
+    description: 'Bracelet material',
+    example: 'Stainless steel',
+    nullable: true,
+  })
+  braceletMaterial: string | null;
+
+  @ApiProperty({
+    description: 'Case diameter',
+    example: '41 mm',
+    nullable: true,
+  })
+  caseDiameter: string | null;
+
+  @ApiProperty({
+    description: 'Whether the watch ships with original box and papers',
+    nullable: true,
+  })
+  boxAndPapers: boolean | null;
+
+  @ApiProperty({
+    description: 'Movement type',
+    example: 'Automatic',
+    nullable: true,
+  })
+  movement: string | null;
+
+  @ApiProperty({
+    description: 'Caliber number',
+    example: '3235',
+    nullable: true,
+  })
+  caliber: string | null;
+
+  @ApiProperty({
+    description: 'Power reserve',
+    example: '70 hours',
+    nullable: true,
+  })
+  powerReserve: string | null;
+
+  @ApiProperty({ description: 'Bezel', example: 'Ceramic', nullable: true })
+  bezel: string | null;
+
+  @ApiProperty({
+    description: 'Water resistance',
+    example: '300 m',
+    nullable: true,
+  })
+  waterResistance: string | null;
+
+  @ApiProperty({ description: 'Dial color', example: 'Black', nullable: true })
+  dialColor: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: Date;

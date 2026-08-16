@@ -22,7 +22,12 @@ describe('WatchesService', () => {
     $transaction: jest.Mock;
   };
 
-  const seller = { id: 'seller-1', firstName: 'Jane', lastName: 'Doe' };
+  const seller = {
+    id: 'seller-1',
+    firstName: 'Jane',
+    lastName: 'Doe',
+    kycStatus: 'VERIFIED',
+  };
 
   const watchRow = {
     id: 'watch-1',
@@ -33,6 +38,17 @@ describe('WatchesService', () => {
     condition: 'EXCELLENT',
     photos: ['https://example.com/1.jpg'],
     serialNumber: 'SN-001',
+    yearOfProduction: 2021,
+    caseMaterial: 'Oystersteel',
+    braceletMaterial: 'Oystersteel',
+    caseDiameter: '41 mm',
+    boxAndPapers: true,
+    movement: 'Automatic',
+    caliber: '3235',
+    powerReserve: '70 hours',
+    bezel: 'Ceramic',
+    waterResistance: '300 m',
+    dialColor: 'Black',
     createdAt: new Date('2026-01-01T00:00:00Z'),
     updatedAt: new Date('2026-01-01T00:00:00Z'),
     sellerId: seller.id,
@@ -49,6 +65,17 @@ describe('WatchesService', () => {
     condition: 'EXCELLENT',
     photos: ['https://example.com/1.jpg'],
     serialNumber: 'SN-001',
+    yearOfProduction: 2021,
+    caseMaterial: 'Oystersteel',
+    braceletMaterial: 'Oystersteel',
+    caseDiameter: '41 mm',
+    boxAndPapers: true,
+    movement: 'Automatic',
+    caliber: '3235',
+    powerReserve: '70 hours',
+    bezel: 'Ceramic',
+    waterResistance: '300 m',
+    dialColor: 'Black',
   };
 
   beforeEach(async () => {
@@ -97,10 +124,55 @@ describe('WatchesService', () => {
           referenceNumber: 'REF-001',
           sellerId: seller.id,
           passportId: 'passport-1',
+          yearOfProduction: 2021,
+          caseMaterial: 'Oystersteel',
+          braceletMaterial: 'Oystersteel',
+          caseDiameter: '41 mm',
+          boxAndPapers: true,
+          movement: 'Automatic',
+          caliber: '3235',
+          powerReserve: '70 hours',
+          bezel: 'Ceramic',
+          waterResistance: '300 m',
+          dialColor: 'Black',
         }),
       });
       expect(result.id).toBe('watch-1');
       expect(result.available).toBe(true);
+    });
+
+    it('creates a watch without horological details (optional fields)', async () => {
+      const minimalDto = {
+        referenceNumber: 'REF-002',
+        brand: 'Rolex',
+        model: 'Daytona',
+        askingPrice: 20000,
+        condition: 'NEW_UNWORN',
+        photos: [],
+        serialNumber: 'SN-002',
+      };
+      prisma.watch.findFirst.mockResolvedValue(null);
+      prisma.passport.create.mockResolvedValue({
+        id: 'passport-2',
+        serialNumber: 'SN-002',
+      });
+      prisma.watch.create.mockResolvedValue({
+        id: 'watch-2',
+        passportId: 'passport-2',
+      });
+      prisma.watch.findUnique.mockResolvedValue(watchRow);
+
+      await service.create(minimalDto, { sub: seller.id });
+
+      expect(prisma.watch.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          referenceNumber: 'REF-002',
+          yearOfProduction: undefined,
+          caseMaterial: undefined,
+          movement: undefined,
+          dialColor: undefined,
+        }),
+      });
     });
 
     it('rejects requests without a seller identity', async () => {
@@ -206,6 +278,14 @@ describe('WatchesService', () => {
         serialNumber: 'SN-001',
       });
       expect(result.askingPrice).toBe(10000);
+      expect(result.yearOfProduction).toBe(2021);
+      expect(result.caseMaterial).toBe('Oystersteel');
+      expect(result.caseDiameter).toBe('41 mm');
+      expect(result.boxAndPapers).toBe(true);
+      expect(result.movement).toBe('Automatic');
+      expect(result.waterResistance).toBe('300 m');
+      expect(result.dialColor).toBe('Black');
+      expect(result.seller.kycStatus).toBe('VERIFIED');
     });
 
     it('throws 404 when the watch does not exist', async () => {
