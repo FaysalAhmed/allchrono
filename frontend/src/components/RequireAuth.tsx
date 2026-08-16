@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { getAuthToken, getAuthUser, onAuthChange, clearStoredToken, AuthUser } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
+import { useMe, useLogout, isUnauthorized } from '@/hooks/use-auth';
 
 export function RequireAuth({
   children,
@@ -13,27 +14,26 @@ export function RequireAuth({
   allowedRoles?: string[];
 }) {
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [checked, setChecked] = useState(false);
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const signOut = useLogout();
 
-  const checkAuth = useCallback(() => {
-    const token = getAuthToken();
-    if (!token) {
-      setChecked(false);
-      router.replace('/login');
-      return;
-    }
-    const currentUser = getAuthUser();
-    setUser(currentUser);
-    setChecked(true);
-  }, [router]);
+  const { error } = useMe();
 
   useEffect(() => {
-    checkAuth();
-    return onAuthChange(checkAuth);
-  }, [checkAuth]);
+    if (!token) {
+      router.replace('/login');
+    }
+  }, [token, router]);
 
-  if (!checked) {
+  useEffect(() => {
+    if (error && isUnauthorized(error)) {
+      signOut();
+      router.replace('/login');
+    }
+  }, [error, router, signOut]);
+
+  if (!token) {
     return (
       <div className="py-12 text-center text-sm text-slate-500">
         Checking session...
@@ -67,7 +67,7 @@ export function RequireAuth({
               </Link>
               <button
                 onClick={() => {
-                  clearStoredToken();
+                  signOut();
                   window.location.href = '/login';
                 }}
                 className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50"
@@ -79,6 +79,14 @@ export function RequireAuth({
         </div>
       );
     }
+  }
+
+  if (allowedRoles && !user) {
+    return (
+      <div className="py-12 text-center text-sm text-slate-500">
+        Checking session...
+      </div>
+    );
   }
 
   return <>{children}</>;

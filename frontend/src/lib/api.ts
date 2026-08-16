@@ -1,5 +1,7 @@
 export type WatchStatus = 'AVAILABLE' | 'IN_TRADE' | 'SOLD';
 
+import { useAuthStore } from '@/store/auth-store';
+
 export type TradeState =
   | 'DRAFT'
   | 'PENDING_AUTH'
@@ -169,80 +171,6 @@ const API_URL =
       'http://localhost:3001'
     : process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
-const TOKEN_KEY = 'allchrono.token';
-
-let authToken: string | null = null;
-let authUser: AuthUser | null = null;
-
-export function setAuthToken(token: string | null) {
-  authToken = token;
-  if (typeof window !== 'undefined') {
-    if (token) {
-      window.localStorage.setItem(TOKEN_KEY, token);
-    } else {
-      window.localStorage.removeItem(TOKEN_KEY);
-    }
-    window.dispatchEvent(new Event('auth-change'));
-  }
-}
-
-export function getAuthToken(): string | null {
-  if (authToken) return authToken;
-  if (typeof window !== 'undefined') {
-    return window.localStorage.getItem(TOKEN_KEY);
-  }
-  return null;
-}
-
-export function setAuthUser(user: AuthUser | null) {
-  authUser = user;
-  if (typeof window !== 'undefined') {
-    if (user) {
-      localStorage.setItem('allchrono_user', JSON.stringify(user));
-    } else {
-      localStorage.removeItem('allchrono_user');
-    }
-    window.dispatchEvent(new Event('auth-change'));
-  }
-}
-
-export function getAuthUser(): AuthUser | null {
-  if (authUser) return authUser;
-  if (typeof window !== 'undefined') {
-    try {
-      const raw = localStorage.getItem('allchrono_user');
-      return raw ? (JSON.parse(raw) as AuthUser) : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-export function storeToken(token: string): void {
-  setAuthToken(token);
-}
-
-export function getStoredToken(): string | null {
-  return getAuthToken();
-}
-
-export function clearStoredToken(): void {
-  setAuthToken(null);
-  setAuthUser(null);
-}
-
-export function onAuthChange(callback: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const handler = () => callback();
-  window.addEventListener('auth-change', handler);
-  window.addEventListener('storage', handler);
-  return () => {
-    window.removeEventListener('auth-change', handler);
-    window.removeEventListener('storage', handler);
-  };
-}
-
 const IDEMPOTENCY_KEY_PREFIX = 'allchrono.idempotency.';
 
 export function getStoredIdempotencyKey(tradeId: string): string | null {
@@ -267,7 +195,7 @@ async function request<T>(
   path: string,
   init?: RequestInit & { token?: string },
 ): Promise<T> {
-  const token = init?.token ?? getAuthToken();
+  const token = init?.token ?? useAuthStore.getState().token;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(init?.headers as Record<string, string>),
@@ -444,7 +372,7 @@ export const api = {
       | 'FAIL'
       | 'INCONCLUSIVE'
       | {
-          verdict: 'PASS' | 'FAIL';
+          verdict: 'PASS' | 'FAIL' | 'INCONCLUSIVE';
           notes?: string;
           photoHashes?: string[];
         },

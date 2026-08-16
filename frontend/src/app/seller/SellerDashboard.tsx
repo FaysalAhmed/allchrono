@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { api, getAuthUser, SellerTradeProjection, Watch } from '@/lib/api';
+import { useTrades, useSubmitForAuth, useMarkShipped } from '@/hooks/use-trades';
+import { useWatches } from '@/hooks/use-watches';
+import { useAuthStore } from '@/store/auth-store';
+import type { SellerTradeProjection, Watch } from '@/lib/api';
 import { SellerAuthBanner } from '@/components/SellerAuthBanner';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
@@ -21,51 +24,32 @@ export function SellerDashboard() {
   const searchParams = useSearchParams();
   const justCreated = searchParams.get('created') === '1';
 
-  const [trades, setTrades] = useState<SellerTradeProjection[]>([]);
-  const [watches, setWatches] = useState<Watch[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const seller = useAuthStore((s) => s.user);
+
+  const {
+    data: trades,
+    isLoading: loading,
+    isError,
+    refetch: refetchTrades,
+  } = useTrades();
+  const { data: watchesRes } = useWatches({ limit: 50 });
+
+  const submitForAuth = useSubmitForAuth();
+  const markShipped = useMarkShipped();
 
   const [shippingTradeId, setShippingTradeId] = useState<string | null>(null);
   const [trackingNumber, setTrackingNumber] = useState('');
   const [shippingError, setShippingError] = useState<string | null>(null);
-  const [shippingLoading, setShippingLoading] = useState(false);
 
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [tradesRes, watchesRes] = await Promise.allSettled([
-        api.listTrades(),
-        api.listWatches({ limit: 50 }),
-      ]);
-
-      if (tradesRes.status === 'fulfilled') {
-        setTrades(tradesRes.value);
-      }
-      if (watchesRes.status === 'fulfilled') {
-        setWatches(watchesRes.value.data);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const tradesList = (trades ?? []) as SellerTradeProjection[];
+  const watches = (watchesRes?.data ?? []) as Watch[];
 
   const handleSubmitForAuth = async (tradeId: string) => {
     setActionLoadingId(tradeId);
     try {
-      const updated = await api.submitForAuth(tradeId);
-      setTrades((prev) =>
-        prev.map((t) => (t.id === tradeId ? updated : t)),
-      );
+      await submitForAuth.mutateAsync(tradeId);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Submit for auth failed');
     } finally {
@@ -77,23 +61,20 @@ export function SellerDashboard() {
     e.preventDefault();
     if (!shippingTradeId || !trackingNumber.trim()) return;
 
-    setShippingLoading(true);
     setShippingError(null);
     try {
-      const updated = await api.markShipped(shippingTradeId, trackingNumber.trim());
-      setTrades((prev) =>
-        prev.map((t) => (t.id === shippingTradeId ? updated : t)),
-      );
+      await markShipped.mutateAsync({
+        tradeId: shippingTradeId,
+        trackingNumber: trackingNumber.trim(),
+      });
       setShippingTradeId(null);
       setTrackingNumber('');
     } catch (err) {
       setShippingError(err instanceof Error ? err.message : 'Mark shipped failed');
-    } finally {
-      setShippingLoading(false);
     }
   };
 
-  const seller = getAuthUser();
+  const error = isError ? 'Failed to load trades.' : null;
   const myWatches = seller
     ? watches.filter((watch) => watch.seller.id === seller.id)
     : watches;
@@ -115,7 +96,7 @@ export function SellerDashboard() {
         </Link>
       </div>
 
-      <SellerAuthBanner onAuthChange={fetchData} />
+      <SellerAuthBanner />
 
       {justCreated && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
@@ -142,7 +123,7 @@ export function SellerDashboard() {
             Active Trades
           </p>
           <p className="mt-2 text-3xl font-bold text-brand-600">
-            {trades.filter((t) => ACTIVE_STATES.includes(t.state)).length}
+            {tradesList.filter((t) => ACTIVE_STATES.includes(t.state)).length}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Trades in progress
@@ -164,7 +145,7 @@ export function SellerDashboard() {
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <h2 className="font-semibold text-slate-900">Trades & State-Aware Actions</h2>
           <button
-            onClick={fetchData}
+            onClick={() => refetchTrades()}
             className="text-xs font-medium text-brand-600 hover:text-brand-700"
           >
             Refresh
@@ -175,7 +156,7 @@ export function SellerDashboard() {
           <div className="p-8 text-center text-sm text-slate-500">Loading trades...</div>
         ) : error ? (
           <div className="p-8 text-center text-sm text-red-600">{error}</div>
-        ) : trades.length === 0 ? (
+        ) : tradesList.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
             No trades found. Create a listing to initiate watch trades.
           </div>
@@ -192,7 +173,7 @@ export function SellerDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {trades.map((trade) => {
+                {tradesList.map((trade) => {
                   const isPendingAuth = trade.state === 'PENDING_AUTH';
                   const isAuthPassed = trade.state === 'AUTH_PASSED';
                   const isEscrowFunded = trade.state === 'ESCROW_FUNDED';
@@ -388,10 +369,10 @@ export function SellerDashboard() {
                 </button>
                 <button
                   type="submit"
-                  disabled={shippingLoading || !trackingNumber.trim()}
+                  disabled={markShipped.isPending || !trackingNumber.trim()}
                   className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {shippingLoading ? 'Updating...' : 'Confirm Shipment'}
+                  {markShipped.isPending ? 'Updating...' : 'Confirm Shipment'}
                 </button>
               </div>
             </form>

@@ -2,18 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
+import { useCreateTrade } from '@/hooks/use-trades';
 
 export default function BuyButton({ watchId }: { watchId: string }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const createTrade = useCreateTrade();
   const [error, setError] = useState<string | null>(null);
 
   async function buy() {
-    setBusy(true);
     setError(null);
     try {
-      const trade = await api.createTrade(watchId);
+      const trade = await createTrade.mutateAsync(watchId);
       router.push(`/checkout/${trade.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -23,8 +23,6 @@ export default function BuyButton({ watchId }: { watchId: string }) {
       setError(
         err instanceof ApiError ? err.message : 'Unable to start checkout.',
       );
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -33,10 +31,10 @@ export default function BuyButton({ watchId }: { watchId: string }) {
       <button
         type="button"
         onClick={buy}
-        disabled={busy}
+        disabled={createTrade.isPending}
         className="inline-flex items-center justify-center rounded-md bg-brand-600 px-6 py-3 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
       >
-        {busy ? 'Starting checkout…' : 'Buy now'}
+        {createTrade.isPending ? 'Starting checkout…' : 'Buy now'}
       </button>
       {error && (
         <p role="alert" className="text-sm text-red-600">

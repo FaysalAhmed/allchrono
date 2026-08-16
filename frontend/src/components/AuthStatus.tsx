@@ -1,49 +1,38 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError, getAuthToken, clearStoredToken, onAuthChange } from '@/lib/api';
-import type { AuthUser } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
+import { useMe, useLogout, isUnauthorized } from '@/hooks/use-auth';
 
 export function AuthStatus() {
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const setUser = useAuthStore((s) => s.setUser);
+  const signOut = useLogout();
 
-  const loadUser = useCallback(async () => {
-    if (!getAuthToken()) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const me = await api.getMe();
-      setUser(me);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearStoredToken();
-      }
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { data: me, isLoading, error } = useMe();
 
   useEffect(() => {
-    loadUser();
-    return onAuthChange(loadUser);
-  }, [loadUser]);
+    if (me) setUser(me);
+  }, [me, setUser]);
 
-  function signOut() {
-    clearStoredToken();
-    setUser(null);
+  useEffect(() => {
+    if (error && isUnauthorized(error)) {
+      signOut();
+      router.push('/login');
+    }
+  }, [error, router, signOut]);
+
+  function handleSignOut() {
+    signOut();
     router.push('/');
     router.refresh();
   }
 
-  if (loading) {
+  if (token && isLoading && !user) {
     return <span className="text-sm text-slate-400">…</span>;
   }
 
@@ -62,7 +51,7 @@ export function AuthStatus() {
         </span>
         <button
           type="button"
-          onClick={signOut}
+          onClick={handleSignOut}
           className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Sign out

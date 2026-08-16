@@ -1,17 +1,11 @@
 import {
   api,
   ApiError,
-  storeToken,
-  setAuthToken,
-  setAuthUser,
-  getAuthToken,
-  getAuthUser,
-  clearStoredToken,
-  onAuthChange,
   newIdempotencyKey,
   getStoredIdempotencyKey,
   storeIdempotencyKey,
 } from './api';
+import { useAuthStore } from '@/store/auth-store';
 
 describe('api client', () => {
   const originalFetch = global.fetch;
@@ -141,7 +135,7 @@ describe('api client auth', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-    clearStoredToken();
+    useAuthStore.setState({ token: null, user: null });
     jest.restoreAllMocks();
   });
 
@@ -174,34 +168,8 @@ describe('api client auth', () => {
     expect(result.token).toBe('jwt-token');
   });
 
-  it('clears stored token and user on clearStoredToken and triggers onAuthChange', () => {
-    const callback = jest.fn();
-    const unsubscribe = onAuthChange(callback);
-
-    setAuthToken('token-123');
-    setAuthUser({
-      id: 'u1',
-      email: 'seller@allchrono.dev',
-      firstName: 'Amara',
-      lastName: 'Okafor',
-      roles: ['SELLER'],
-      kycStatus: 'VERIFIED',
-    });
-
-    expect(getAuthToken()).toBe('token-123');
-    expect(getAuthUser()?.email).toBe('seller@allchrono.dev');
-    expect(callback).toHaveBeenCalledTimes(2);
-
-    clearStoredToken();
-
-    expect(getAuthToken()).toBeNull();
-    expect(getAuthUser()).toBeNull();
-
-    unsubscribe();
-  });
-
   it('sends an Authorization header when a token is stored', async () => {
-    storeToken('jwt-token');
+    useAuthStore.setState({ token: 'jwt-token' });
     const fetchMock = mockFetch({
       ok: true,
       status: 200,
@@ -362,7 +330,7 @@ describe('api client auth', () => {
 
 describe('idempotency key helpers', () => {
   afterEach(() => {
-    clearStoredToken();
+    useAuthStore.setState({ token: null, user: null });
     jest.restoreAllMocks();
   });
 

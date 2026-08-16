@@ -1,8 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRouter } from 'next/navigation';
 import LoginForm from './LoginForm';
 import { api, ApiError } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
+import { renderWithProviders } from '@/test-utils';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
@@ -13,7 +15,7 @@ describe('LoginForm', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    window.localStorage.clear();
+    useAuthStore.setState({ token: null, user: null });
     (useRouter as jest.Mock).mockReturnValue({ push });
     jest.spyOn(api, 'login').mockResolvedValue({
       token: 'jwt-token',
@@ -31,7 +33,7 @@ describe('LoginForm', () => {
 
   it('logs in, stores the token, and redirects to the next page', async () => {
     const user = userEvent.setup();
-    render(<LoginForm next="/checkout/trade-1" />);
+    renderWithProviders(<LoginForm next="/checkout/trade-1" />);
 
     await user.type(screen.getByLabelText('Email'), 'buyer@allchrono.dev');
     await user.type(screen.getByLabelText('Password'), 'password123');
@@ -43,13 +45,13 @@ describe('LoginForm', () => {
         'password123',
       );
     });
-    expect(window.localStorage.getItem('allchrono.token')).toBe('jwt-token');
+    expect(useAuthStore.getState().token).toBe('jwt-token');
     expect(push).toHaveBeenCalledWith('/checkout/trade-1');
   });
 
   it('redirects to the catalogue when no next page is given', async () => {
     const user = userEvent.setup();
-    render(<LoginForm />);
+    renderWithProviders(<LoginForm />);
 
     await user.type(screen.getByLabelText('Email'), 'buyer@allchrono.dev');
     await user.type(screen.getByLabelText('Password'), 'password123');
@@ -63,7 +65,7 @@ describe('LoginForm', () => {
       new ApiError(401, 'Invalid email or password'),
     );
     const user = userEvent.setup();
-    render(<LoginForm />);
+    renderWithProviders(<LoginForm />);
 
     await user.type(screen.getByLabelText('Email'), 'buyer@allchrono.dev');
     await user.type(screen.getByLabelText('Password'), 'wrongpass');

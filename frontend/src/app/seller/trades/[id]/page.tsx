@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { api, PassportResponse, SellerTradeProjection } from '@/lib/api';
+import { useTrade, usePassport, useSubmitForAuth, useMarkShipped } from '@/hooks/use-trades';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
 export default function SellerTradeDetailPage({
@@ -10,48 +10,26 @@ export default function SellerTradeDetailPage({
 }: {
   params: { id: string };
 }) {
-  const [trade, setTrade] = useState<SellerTradeProjection | null>(null);
-  const [passport, setPassport] = useState<PassportResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: trade,
+    isLoading: loading,
+    error,
+  } = useTrade(params.id);
+  const { data: passport } = usePassport(trade?.watch?.serialNumber);
+
+  const submitForAuth = useSubmitForAuth();
+  const markShipped = useMarkShipped();
 
   // Mark Shipped CTA State
   const [showMarkShipped, setShowMarkShipped] = useState(false);
   const [trackingNumber, setTrackingNumber] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchTradeDetails = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const tradeData = await api.getTrade(params.id);
-      setTrade(tradeData);
-
-      if (tradeData.watch?.serialNumber) {
-        try {
-          const pass = await api.getPassportBySerial(tradeData.watch.serialNumber);
-          setPassport(pass);
-        } catch {
-          // Passport lookup optional if not yet minted
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load trade');
-    } finally {
-      setLoading(false);
-    }
-  }, [params.id]);
-
-  useEffect(() => {
-    fetchTradeDetails();
-  }, [fetchTradeDetails]);
-
   const handleSubmitForAuth = async () => {
     if (!trade) return;
     setActionLoading(true);
     try {
-      const updated = await api.submitForAuth(trade.id);
-      setTrade(updated);
+      await submitForAuth.mutateAsync(trade.id);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Submit for auth failed');
     } finally {
@@ -64,8 +42,10 @@ export default function SellerTradeDetailPage({
     if (!trade || !trackingNumber.trim()) return;
     setActionLoading(true);
     try {
-      const updated = await api.markShipped(trade.id, trackingNumber.trim());
-      setTrade(updated);
+      await markShipped.mutateAsync({
+        tradeId: trade.id,
+        trackingNumber: trackingNumber.trim(),
+      });
       setShowMarkShipped(false);
       setTrackingNumber('');
     } catch (err) {
@@ -87,7 +67,9 @@ export default function SellerTradeDetailPage({
     return (
       <div className="mx-auto max-w-4xl rounded-lg bg-red-50 p-6 border border-red-200 text-red-700 text-sm">
         <p className="font-bold">Error loading trade</p>
-        <p className="mt-1">{error ?? 'Trade not found'}</p>
+        <p className="mt-1">
+          {error instanceof Error ? error.message : 'Trade not found'}
+        </p>
         <Link href="/seller" className="mt-4 inline-block font-medium text-brand-600 hover:underline">
           &larr; Return to Seller Console
         </Link>

@@ -1,79 +1,33 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  api,
-  getAuthToken,
-  getAuthUser,
-  setAuthToken,
-  setAuthUser,
-  clearStoredToken,
-  onAuthChange,
-  AuthUser,
-} from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
+import { useLogin, useLogout } from '@/hooks/use-auth';
 
-export function SellerAuthBanner({
-  onAuthChange: onAuthChangeProp,
-}: {
-  onAuthChange?: () => void;
-}) {
+export function SellerAuthBanner() {
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(false);
+  const user = useAuthStore((s) => s.user);
+  const login = useLogin();
+  const signOut = useLogout();
   const [error, setError] = useState<string | null>(null);
 
   const loginAsSeller = async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await api.login('seller@allchrono.dev', 'password123');
-      setAuthToken(res.token);
-      setAuthUser(res.user);
-      setUser(res.user);
-      if (onAuthChangeProp) onAuthChangeProp();
+      await login.mutateAsync({
+        email: 'seller@allchrono.dev',
+        password: 'password123',
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setLoading(false);
     }
   };
 
   const logout = () => {
-    clearStoredToken();
-    setUser(null);
+    signOut();
     router.push('/login');
-    if (onAuthChangeProp) onAuthChangeProp();
   };
-
-  const loadUser = useCallback(async () => {
-    const token = getAuthToken();
-    if (!token) {
-      setUser(null);
-      return;
-    }
-    const cached = getAuthUser();
-    if (cached) {
-      setUser(cached);
-      return;
-    }
-    try {
-      const fresh = await api.me();
-      setAuthUser(fresh);
-      setUser(fresh);
-    } catch {
-      clearStoredToken();
-      setUser(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadUser();
-    return onAuthChange(() => {
-      loadUser();
-      if (onAuthChangeProp) onAuthChangeProp();
-    });
-  }, [loadUser, onAuthChangeProp]);
 
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand-200 bg-brand-50/50 p-4">
@@ -107,10 +61,10 @@ export function SellerAuthBanner({
         ) : (
           <button
             onClick={loginAsSeller}
-            disabled={loading}
+            disabled={login.isPending}
             className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {loading ? 'Authenticating...' : 'Sign In as Demo Seller'}
+            {login.isPending ? 'Authenticating...' : 'Sign In as Demo Seller'}
           </button>
         )}
       </div>

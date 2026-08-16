@@ -3,19 +3,17 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api, AuthUser, setAuthToken, setAuthUser } from '@/lib/api';
+import { useLogin } from '@/hooks/use-auth';
 
 export default function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  const finishLogin = (res: { token: string; user: AuthUser }) => {
-    setAuthToken(res.token);
-    setAuthUser(res.user);
-    const roles = Array.isArray(res.user.roles) ? res.user.roles : [];
+  const login = useLogin();
+
+  const finishLogin = (roles: string[]) => {
     const destination = roles.includes('ADMIN')
       ? '/admin'
       : roles.includes('SELLER')
@@ -31,15 +29,15 @@ export default function LoginForm({ next }: { next?: string }) {
       setError('Enter your email and password.');
       return;
     }
-    setLoading(true);
     setError(null);
     try {
-      const res = await api.login(email.trim(), password);
-      finishLogin(res);
+      const res = await login.mutateAsync({
+        email: email.trim(),
+        password,
+      });
+      finishLogin(Array.isArray(res.user.roles) ? res.user.roles : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -100,10 +98,10 @@ export default function LoginForm({ next }: { next?: string }) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={login.isPending}
             className="w-full rounded-md bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {loading ? 'Signing in...' : 'Sign in'}
+            {login.isPending ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
       </div>

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import type { Trade } from '@/lib/api';
 import DisputeCountdown from './DisputeCountdown';
+import { useRelease, useDispute, useRefundPreShip } from '@/hooks/use-trades';
 
 const STATE_LABELS: Record<string, string> = {
   DRAFT: 'Awaiting authentication submission',
@@ -58,6 +59,10 @@ export default function PostPurchaseView({
   const [disputeReason, setDisputeReason] = useState('');
   const [confirmingRefund, setConfirmingRefund] = useState(false);
 
+  const releaseMutation = useRelease();
+  const disputeMutation = useDispute();
+  const refundMutation = useRefundPreShip();
+
   async function runAction(name: string, action: () => Promise<Trade>) {
     setBusy(name);
     setError(null);
@@ -70,18 +75,24 @@ export default function PostPurchaseView({
     }
   }
 
-  const release = () => runAction('release', () => api.release(trade.id));
+  const release = () =>
+    runAction('release', () => releaseMutation.mutateAsync(trade.id));
 
   function dispute() {
     if (!disputeReason.trim()) {
       setError('Enter a reason for the dispute.');
       return;
     }
-    void runAction('dispute', () => api.dispute(trade.id, disputeReason.trim()));
+    void runAction('dispute', () =>
+      disputeMutation.mutateAsync({
+        tradeId: trade.id,
+        reason: disputeReason.trim(),
+      }),
+    );
   }
 
   const requestRefund = () =>
-    runAction('refund', () => api.refundPreShip(trade.id));
+    runAction('refund', () => refundMutation.mutateAsync(trade.id));
 
   const canRelease = trade.state === 'DELIVERED' || trade.state === 'DISPUTED';
   const canDispute = trade.state === 'DELIVERED';

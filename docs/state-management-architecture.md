@@ -2,7 +2,7 @@
 
 ## Overview
 
-State management in **AllChrono** is split between the **Frontend (Next.js)** and the **Backend (NestJS + Prisma + PostgreSQL)**. The project avoids heavy, complex global state libraries (such as Redux or Event Sourcing) in favor of **Domain-Driven Design (DDD) aggregate roots** on the backend and **React Server Components (RSC) + lightweight event pub/sub** on the frontend.
+State management in **AllChrono** is split between the **Frontend (Next.js)** and the **Backend (NestJS + Prisma + PostgreSQL)**. The project avoids heavy, complex global state libraries (such as Redux or Event Sourcing) in favor of **Domain-Driven Design (DDD) aggregate roots** on the backend and **React Server Components (RSC) + TanStack Query (React Query) for server state + Zustand for client auth state** on the frontend.
 
 ---
 
@@ -12,23 +12,35 @@ State management in **AllChrono** is split between the **Frontend (Next.js)** an
 flowchart TD
     subgraph FrontendState ["Frontend State Layers"]
         RSC["Next.js Server Components / RSC"] -->|URL Query Params page, status| CatalogPage["Catalogue Page"]
+        ServerState["TanStack Query Cache"] -->|Queries: trades / trade / passport / watches| TradeHooks["useTrades / useTrade / usePassport / useWatches"]
+        ServerState -->|Mutations: state transitions| MutHooks["useSubmitForAuth / useMarkShipped / useFundEscrow / useRelease / ..."]
+        MutHooks -->|setQueryData + invalidate| ServerState
+        AuthStore["Zustand auth store (allchrono-auth)"] -->|token / user| Header["Header / AuthStatus / RequireAuth"]
+        AuthStore -->|token injected by api.request()| Api["lib/api.ts"]
         LocalState["React Component useState / useCallback"] -->|Transient Form & UI State| Forms["LoginForm / SellerDashboard / FundEscrowForm"]
-        EventBus["Window Event Bus: auth-change / storage"] -->|Reactive Auth Sync| Header["Header / AuthStatus / RequireAuth"]
-        LocalStorage["Browser LocalStorage"] -->|Persisted Credentials| StorageData["allchrono_token / allchrono_user"]
     end
 ```
 
 ### Key Mechanisms:
 
-1. **Lightweight Custom Auth Event Bus**:
-   - Authentication tokens and user metadata are stored in `localStorage` (`allchrono_token`, `allchrono_user`).
-   - Rather than pulling in Redux or Zustand, [`lib/api.ts`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/lib/api.ts#L235-L244) uses a native zero-dependency Event Bus (`window.dispatchEvent(new CustomEvent('auth-change'))`).
-   - Components like [`Header`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/components/Header.tsx), [`AuthStatus`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/components/AuthStatus.tsx), and [`RequireAuth`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/components/RequireAuth.tsx) subscribe to `onAuthChange` to reactively re-render UI state upon login/logout.
+1. **Zustand Auth Store (`frontend/src/store/auth-store.ts`)**:
+   - Single source of truth for the session: `{ token, user }` with actions `setAuth`, `setUser`, `clear`.
+   - Persisted to `localStorage` under the key `allchrono-auth` via the `persist` middleware (with an SSR-safe storage getter that falls back to a no-op in Node).
+   - `resetAuthStore()` clears both memory and persisted storage (used by tests and logout flows).
+   - Replaces the previous ad-hoc `allchrono.token` / `allchrono_user` keys, the module-level auth helpers in `lib/api.ts`, and the `window 'auth-change'` CustomEvent bus.
 
-2. **React Component Local State (`useState`, `useCallback`)**:
+2. **TanStack Query (React Query v5) — Server State (`frontend/src/hooks/`)**:
+   - All backend reads/writes go through typed hooks instead of scattered `useEffect` + `api.*` calls.
+   - **Queries**: `useTrades` (`['trades']`), `useTrade` (`['trade', id]`), `usePassport` (`['passport', serial]`), `useWatches` (`['watches']`) — each enabled only while the auth store holds a token (auth-gated endpoints).
+   - **Mutations**: `useSubmitForAuth`, `useMarkShipped`, `useFundEscrow`, `useRelease`, `useRefundPreShip`, `useMarkDelivered`, `useRefundPostDelivery`, `useDispute`, `useRecordAuthVerdict`, `useCreateTrade`, `useCreateWatch`. Each invalidates/updates the query cache via `useTradeCacheUpdater()` (`setQueryData(['trade', id])` + `invalidateQueries(['trades'])`), so dashboards reflect new state without manual refetch.
+   - **Idempotent escrow funding**: the `409 Idempotency-Key conflict` retry logic lives inside `useFundEscrow`'s `mutationFn` (generate key → attempt → on 409 rotate key and retry), keeping the raw `api.fundEscrow` helper single-shot.
+   - The provider (`frontend/src/providers.tsx`) configures one `QueryClient` per request (queries: `retry: 1`, `staleTime: 15s`, `refetchOnWindowFocus: false`; mutations: `retry: 0`).
+
+3. **React Component Local State (`useState`, `useCallback`)**:
    - Used for transient component state such as form inputs, loading spinners, modal visibility, and client-side error notifications.
+   - `useLogout` additionally calls `queryClient.clear()` so the query cache never leaks one session's data into the next.
 
-3. **URL-Driven State (Next.js App Router RSC)**:
+4. **URL-Driven State (Next.js App Router RSC)**:
    - Pagination (`?page=2`) and catalog filters (`?status=AVAILABLE`) are driven by Next.js Server Component `searchParams`, keeping URL deep-linking SEO-compliant without client state synchronization overhead.
 
 ---
@@ -79,8 +91,8 @@ flowchart TD
    - **Solution**: Implement **Next.js Edge Middleware (`middleware.ts`)** to read HTTP-only cookies on every request at the edge layer and perform server-side redirects before HTML reaches the browser.
 
 3. **Window Event Bus Scalability**:
-   - **Problem**: `window.dispatchEvent(new CustomEvent('auth-change'))` works for local tab events, but lacks automatic background refetching, caching, or multi-tab syncing.
-   - **Solution**: Introduce **TanStack Query (React Query)** or **SWR** for server-state caching and invalidation, combined with **Zustand** for client UI state.
+   - **Problem (before this refactor)**: `window.dispatchEvent(new CustomEvent('auth-change'))` worked for local tab events, but lacked automatic background refetching, caching, or multi-tab syncing.
+   - **Implemented**: **TanStack Query (React Query)** now handles server-state caching, background refetching, and cache invalidation; **Zustand** owns the auth/client session state. Remaining limitation: the persisted session is still stored in `localStorage` (see item 1 above) and the Query Cache is not persisted across page reloads — acceptable for this scope.
 
 ---
 

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { RequireAuth } from '@/components/RequireAuth';
-import { api, getAuthToken, type Trade } from '@/lib/api';
+import { useTrades } from '@/hooks/use-trades';
+import type { Trade } from '@/lib/api';
 
 const ACTIVE_STATES = [
   'DRAFT',
@@ -69,33 +69,13 @@ function StateBadge({ state }: { state: string }) {
 }
 
 function PurchasesDashboard() {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: trades, isLoading: loading, error } = useTrades();
 
-  const fetchPurchases = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const token = getAuthToken() ?? undefined;
-      const data = await api.listTrades(token);
-      setTrades(Array.isArray(data) ? (data as unknown as Trade[]) : []);
-    } catch {
-      setError('Failed to load past checkouts and purchases.');
-      setTrades([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchPurchases();
-  }, []);
-
-  const activePurchases = (trades || []).filter((t) =>
+  const tradeList = (trades ?? []) as unknown as Trade[];
+  const activePurchases = tradeList.filter((t) =>
     ACTIVE_STATES.includes(t?.state),
   );
-  const historyPurchases = (trades || []).filter(
+  const historyPurchases = tradeList.filter(
     (t) => !ACTIVE_STATES.includes(t?.state),
   );
 
@@ -110,7 +90,7 @@ function PurchasesDashboard() {
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
+          Failed to load past checkouts and purchases.
         </div>
       )}
 

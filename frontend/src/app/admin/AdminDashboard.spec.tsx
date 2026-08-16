@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminDashboard } from './AdminDashboard';
 import { api } from '@/lib/api';
 import type { Trade } from '@/lib/api';
+import { renderWithProviders, seedAuth } from '@/test-utils';
 
 function makeTrade(overrides: Partial<Trade> = {}): Trade {
   return {
@@ -40,11 +41,12 @@ function makeTrade(overrides: Partial<Trade> = {}): Trade {
 describe('AdminDashboard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    seedAuth();
     jest.spyOn(api, 'listTrades').mockResolvedValue([makeTrade()]);
   });
 
   it('renders every trade with admin financials', async () => {
-    render(<AdminDashboard />);
+    renderWithProviders(<AdminDashboard />);
 
     await screen.findByText('Omega Speedmaster');
     expect(screen.getByText('$12,500 gross')).toBeInTheDocument();
@@ -60,7 +62,7 @@ describe('AdminDashboard', () => {
       .mockResolvedValue(makeTrade({ state: 'DELIVERED' }));
     const user = userEvent.setup();
 
-    render(<AdminDashboard />);
+    renderWithProviders(<AdminDashboard />);
 
     await screen.findByText('Mark delivered');
     await user.click(screen.getByRole('button', { name: 'Mark delivered' }));
@@ -79,7 +81,7 @@ describe('AdminDashboard', () => {
       .mockResolvedValue(makeTrade({ state: 'AUTH_PASSED' }));
     const user = userEvent.setup();
 
-    render(<AdminDashboard />);
+    renderWithProviders(<AdminDashboard />);
 
     await user.click(
       await screen.findByRole('button', { name: 'Record verdict' }),
@@ -94,11 +96,10 @@ describe('AdminDashboard', () => {
     );
 
     await waitFor(() =>
-      expect(api.recordAuthVerdict).toHaveBeenCalledWith(
-        'trade-1',
-        'FAIL',
-        'case aftermarket',
-      ),
+      expect(api.recordAuthVerdict).toHaveBeenCalledWith('trade-1', {
+        verdict: 'FAIL',
+        notes: 'case aftermarket',
+      }),
     );
   });
 
@@ -108,7 +109,7 @@ describe('AdminDashboard', () => {
       .mockResolvedValue(makeTrade({ state: 'RELEASED' }));
     const user = userEvent.setup();
 
-    render(<AdminDashboard />);
+    renderWithProviders(<AdminDashboard />);
 
     await screen.findByText('Release to seller');
     await user.click(
@@ -130,7 +131,7 @@ describe('AdminDashboard', () => {
     jest.spyOn(window, 'confirm').mockReturnValue(true);
     const user = userEvent.setup();
 
-    render(<AdminDashboard />);
+    renderWithProviders(<AdminDashboard />);
 
     await user.click(
       await screen.findByRole('button', { name: 'Refund post-delivery' }),

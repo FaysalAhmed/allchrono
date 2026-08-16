@@ -1,14 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  api,
-  ApiError,
-  newIdempotencyKey,
-  getStoredIdempotencyKey,
-  storeIdempotencyKey,
-} from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import type { Trade } from '@/lib/api';
+import { useFundEscrow } from '@/hooks/use-trades';
 
 export default function FundEscrowForm({
   tradeId,
@@ -21,7 +16,8 @@ export default function FundEscrowForm({
 }) {
   const [amount, setAmount] = useState(String(suggestedAmount));
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+
+  const fundEscrow = useFundEscrow();
 
   const numericAmount = Number(amount);
 
@@ -34,40 +30,19 @@ export default function FundEscrowForm({
     }
 
     setError(null);
-    setSubmitting(true);
 
     try {
-      let idempotencyKey = getStoredIdempotencyKey(tradeId);
-      if (!idempotencyKey) {
-        idempotencyKey = newIdempotencyKey();
-        storeIdempotencyKey(tradeId, idempotencyKey);
-      }
-
-      try {
-        const trade = await api.fundEscrow(tradeId, numericAmount, idempotencyKey);
-        onFunded(trade);
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 409) {
-          idempotencyKey = newIdempotencyKey();
-          storeIdempotencyKey(tradeId, idempotencyKey);
-          const trade = await api.fundEscrow(
-            tradeId,
-            numericAmount,
-            idempotencyKey,
-          );
-          onFunded(trade);
-        } else {
-          throw err;
-        }
-      }
+      const trade = await fundEscrow.mutateAsync({
+        tradeId,
+        amount: numericAmount,
+      });
+      onFunded(trade);
     } catch (err) {
       setError(
         err instanceof ApiError
           ? err.message
           : 'Funding escrow failed. Please try again.',
       );
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -103,10 +78,10 @@ export default function FundEscrowForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={fundEscrow.isPending}
         className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
       >
-        {submitting ? 'Funding escrow…' : 'Fund escrow'}
+        {fundEscrow.isPending ? 'Funding escrow…' : 'Fund escrow'}
       </button>
     </form>
   );

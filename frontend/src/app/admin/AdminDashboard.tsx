@@ -1,10 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { api, ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import type { Trade } from '@/lib/api';
 import TradeStateBadge from '@/components/TradeStateBadge';
+import {
+  useTrades,
+  useSubmitForAuth,
+  useRecordAuthVerdict,
+  useRefundPreShip,
+  useMarkDelivered,
+  useRelease,
+  useRefundPostDelivery,
+} from '@/hooks/use-trades';
 
 const ACTIVE_STATES = [
   'DRAFT',
@@ -48,61 +57,56 @@ function ActionButton({
 }
 
 export function AdminDashboard() {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [verdictFor, setVerdictFor] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<'PASS' | 'FAIL' | 'INCONCLUSIVE'>(
     'PASS',
   );
   const [verdictNotes, setVerdictNotes] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const fetchTrades = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setTrades(await api.listTrades());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load trades');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const {
+    data: trades,
+    isLoading: loading,
+    refetch: refetchTrades,
+  } = useTrades();
 
-  useEffect(() => {
-    fetchTrades();
-  }, [fetchTrades]);
+  const submitMutation = useSubmitForAuth();
+  const verdictMutation = useRecordAuthVerdict();
+  const refundPreMutation = useRefundPreShip();
+  const deliveredMutation = useMarkDelivered();
+  const releaseMutation = useRelease();
+  const refundPostMutation = useRefundPostDelivery();
+
+  const tradeList = (trades ?? []) as Trade[];
 
   async function runAction(
-    tradeId: string,
     name: string,
     action: () => Promise<Trade>,
   ) {
-    const key = `${tradeId}:${name}`;
+    const key = `${name}`;
     setBusyKey(key);
-    setError(null);
+    setActionError(null);
     try {
-      const updated = await action();
-      setTrades((prev) => prev.map((t) => (t.id === tradeId ? updated : t)));
+      await action();
       if (name === 'verdict') {
         setVerdictFor(null);
         setVerdictNotes('');
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `${name} failed.`);
+      setActionError(err instanceof ApiError ? err.message : `${name} failed.`);
     } finally {
       setBusyKey(null);
     }
   }
 
   const submitVerdict = (tradeId: string) =>
-    runAction(tradeId, 'verdict', () =>
-      api.recordAuthVerdict(
+    runAction('verdict', () =>
+      verdictMutation.mutateAsync({
         tradeId,
         verdict,
-        verdictNotes.trim() || undefined,
-      ),
+        notes: verdictNotes.trim() || undefined,
+      }),
     );
 
   const confirmRefund = (
@@ -113,12 +117,11 @@ export function AdminDashboard() {
     const label =
       name === 'refund-pre' ? 'pre-ship refund' : 'post-delivery refund';
     if (window.confirm(`Confirm the ${label} for this trade?`)) {
-      void runAction(tradeId, name, action);
+      void runAction(name, action);
     }
   };
 
-  const isBusy = (tradeId: string, name: string) =>
-    busyKey === `${tradeId}:${name}`;
+  const isBusy = (name: string) => busyKey === name;
 
   function renderActions(trade: Trade) {
     switch (trade.state) {
@@ -126,9 +129,9 @@ export function AdminDashboard() {
         return (
           <ActionButton
             label="Submit for auth"
-            busy={isBusy(trade.id, 'submit')}
+            busy={isBusy('submit')}
             onClick={() =>
-              runAction(trade.id, 'submit', () => api.submitForAuth(trade.id))
+              runAction('submit', () => submitMutation.mutateAsync(trade.id))
             }
           />
         );
@@ -158,7 +161,7 @@ export function AdminDashboard() {
             <div className="flex gap-2">
               <ActionButton
                 label="Submit verdict"
-                busy={isBusy(trade.id, 'verdict')}
+                busy={isBusy('verdict')}
                 onClick={() => submitVerdict(trade.id)}
               />
               <button
@@ -191,10 +194,10 @@ export function AdminDashboard() {
           <ActionButton
             label="Refund pre-ship"
             danger
-            busy={isBusy(trade.id, 'refund-pre')}
+            busy={isBusy('refund-pre')}
             onClick={() =>
               confirmRefund(trade.id, 'refund-pre', () =>
-                api.refundPreShip(trade.id),
+                refundPreMutation.mutateAsync(trade.id),
               )
             }
           />
@@ -203,10 +206,10 @@ export function AdminDashboard() {
         return (
           <ActionButton
             label="Mark delivered"
-            busy={isBusy(trade.id, 'delivered')}
+            busy={isBusy('delivered')}
             onClick={() =>
-              runAction(trade.id, 'delivered', () =>
-                api.markDelivered(trade.id),
+              runAction('delivered', () =>
+                deliveredMutation.mutateAsync(trade.id),
               )
             }
           />
@@ -215,9 +218,9 @@ export function AdminDashboard() {
         return (
           <ActionButton
             label="Release to seller"
-            busy={isBusy(trade.id, 'release')}
+            busy={isBusy('release')}
             onClick={() =>
-              runAction(trade.id, 'release', () => api.release(trade.id))
+              runAction('release', () => releaseMutation.mutateAsync(trade.id))
             }
           />
         );
@@ -226,18 +229,18 @@ export function AdminDashboard() {
           <div className="space-y-2">
             <ActionButton
               label="Release to seller"
-              busy={isBusy(trade.id, 'release')}
+              busy={isBusy('release')}
               onClick={() =>
-                runAction(trade.id, 'release', () => api.release(trade.id))
+                runAction('release', () => releaseMutation.mutateAsync(trade.id))
               }
             />
             <ActionButton
               label="Refund post-delivery"
               danger
-              busy={isBusy(trade.id, 'refund-post')}
+              busy={isBusy('refund-post')}
               onClick={() =>
                 confirmRefund(trade.id, 'refund-post', () =>
-                  api.refundPostDelivery(trade.id),
+                  refundPostMutation.mutateAsync(trade.id),
                 )
               }
             />
@@ -250,10 +253,10 @@ export function AdminDashboard() {
     }
   }
 
-  const activeCount = trades.filter((t) => ACTIVE_STATES.includes(t.state))
+  const activeCount = tradeList.filter((t) => ACTIVE_STATES.includes(t.state))
     .length;
-  const disputedCount = trades.filter((t) => t.state === 'DISPUTED').length;
-  const releasedCount = trades.filter((t) => t.state === 'RELEASED').length;
+  const disputedCount = tradeList.filter((t) => t.state === 'DISPUTED').length;
+  const releasedCount = tradeList.filter((t) => t.state === 'RELEASED').length;
 
   return (
     <div className="space-y-8">
@@ -266,7 +269,7 @@ export function AdminDashboard() {
           </p>
         </div>
         <button
-          onClick={fetchTrades}
+          onClick={() => refetchTrades()}
           className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Refresh
@@ -274,15 +277,15 @@ export function AdminDashboard() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-4">
-        <StatCard label="Total trades" value={trades.length} />
+        <StatCard label="Total trades" value={tradeList.length} />
         <StatCard label="Active trades" value={activeCount} accent />
         <StatCard label="Disputed" value={disputedCount} danger />
         <StatCard label="Released" value={releasedCount} />
       </div>
 
-      {error && (
+      {actionError && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
+          {actionError}
         </p>
       )}
 
@@ -295,7 +298,7 @@ export function AdminDashboard() {
           <div className="p-8 text-center text-sm text-slate-500">
             Loading trades...
           </div>
-        ) : trades.length === 0 ? (
+        ) : tradeList.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
             No trades found.
           </div>
@@ -313,7 +316,7 @@ export function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {trades.map((trade) => (
+                {tradeList.map((trade) => (
                   <tr key={trade.id} className="hover:bg-slate-50/50">
                     <td className="px-6 py-4">
                       <div className="font-medium text-slate-900">
