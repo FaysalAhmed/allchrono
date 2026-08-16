@@ -14,17 +14,6 @@ const PAGE_SIZE = 12;
 
 const VALID_STATUSES: WatchStatus[] = ['AVAILABLE', 'IN_TRADE', 'SOLD'];
 
-const POPULAR_BRANDS = [
-  'Rolex',
-  'Patek Philippe',
-  'Audemars Piguet',
-  'Omega',
-  'Tudor',
-  'Cartier',
-  'TAG Heuer',
-  'IWC',
-];
-
 export default async function CataloguePage({
   searchParams,
 }: {
@@ -36,11 +25,24 @@ export default async function CataloguePage({
     : undefined;
   const searchQuery = searchParams.q?.trim() || '';
 
-  const { data: rawData, meta } = await api.listWatches({
-    page,
-    limit: PAGE_SIZE,
-    status,
-  });
+  // Fetch page data and full watch list to discover dynamic available brands
+  const [{ data: rawData, meta }, { data: allWatches }] = await Promise.all([
+    api.listWatches({
+      page,
+      limit: PAGE_SIZE,
+      status,
+    }),
+    api.listWatches({ limit: 100 }),
+  ]);
+
+  // Extract unique brands dynamically from active inventory
+  const availableBrands = Array.from(
+    new Set(allWatches.map((w) => w.brand?.trim()).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const popularBrands = availableBrands.length > 0
+    ? availableBrands
+    : ['Rolex', 'Patek Philippe', 'Audemars Piguet', 'Omega', 'Tudor'];
 
   // Client-side search filtering fallback if q is specified
   const data = searchQuery
@@ -96,7 +98,7 @@ export default async function CataloguePage({
             <span className="font-body text-[10px] font-semibold uppercase tracking-[0.25em] text-brand-gold-muted mr-2">
               PRESTIGE MARQUES:
             </span>
-            {POPULAR_BRANDS.map((brand) => (
+            {popularBrands.map((brand) => (
               <Link
                 key={brand}
                 href={`/?q=${encodeURIComponent(brand)}#catalogue`}
