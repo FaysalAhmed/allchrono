@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import WatchCard from '@/components/WatchCard';
 import { api } from '@/lib/api';
+import { catalogueViewsTotal } from '@/lib/metrics';
 import type { WatchStatus } from '@/lib/api';
 
 export const metadata: Metadata = {
@@ -19,6 +20,8 @@ export default async function CataloguePage({
 }: {
   searchParams: { page?: string; status?: string };
 }) {
+  catalogueViewsTotal.inc();
+
   const page = Math.max(1, Number(searchParams.page) || 1);
   const status = VALID_STATUSES.includes(searchParams.status as WatchStatus)
     ? (searchParams.status as WatchStatus)

@@ -30,10 +30,14 @@ docs/
 │   ├── remove-quick-demo-login.md       <-- Removal of Quick Demo Login UI Guide
 │   └── user-role-header-display.md     <-- Role Header Display & RBAC UI Behavior
 │
+├── observability/                       <-- Observability (Metrics, Logs, Traces)
+│   └── observability.md                 <-- LGTM Stack Guide (Prometheus, Loki, Tempo, Grafana)
+│
 ├── adr/                                <-- Architectural Decision Records (ADRs)
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
 │   ├── 002-event-driven-state-transitions.md <-- Synchronous Aggregate State Machine Rationale
-│   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
+│   ├── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
+│   └── 004-observability-stack.md      <-- LGTM Observability Stack Rationale
 │
 ├── passport/                           <-- Passport Ledger Subsystem Deep Dives
 │   ├── passport-append-locations.md     <-- Entry Append Locations Across Codebase

@@ -55,7 +55,6 @@ export class EscrowService {
     if (existing) {
       return this.replayOrConflict(existing, requestBodyHash);
     }
-
     const trade = await this.tradeApp.getTrade(tradeId);
     this.assertBuyer(trade, user);
     this.tradeApp.setCachedTrade(trade);
@@ -162,8 +161,10 @@ export class EscrowService {
     requestBodyHash: string,
   ): { replayed: boolean; data: unknown } {
     if (stored.requestBodyHash === requestBodyHash) {
+      this.eventEmitter.emit('escrow.replayed', {});
       return { replayed: true, data: stored.responseBody };
     }
+    this.eventEmitter.emit('escrow.conflict', {});
     throw new ConflictException(
       'Idempotency-Key was already used with a different request body',
     );

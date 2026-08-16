@@ -28,6 +28,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { LedgerEntry, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -65,6 +66,7 @@ export class PassportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly signer: PassportSigner,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async appendEntry(
@@ -164,6 +166,9 @@ export class PassportService {
     }
 
     const { ordered, verified } = this.walkChain(passport.entries);
+    this.eventEmitter.emit('passport.verification', {
+      result: verified ? 'verified' : 'tampered',
+    });
     const display =
       verified || ordered.length === passport.entries.length
         ? ordered

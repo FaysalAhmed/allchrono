@@ -17,6 +17,12 @@ Once running:
 * **Backend API (NestJS)**: [http://localhost:3001](http://localhost:3001)
 * **API Docs (Swagger UI)**: [http://localhost:3001/api](http://localhost:3001/api) — interactive; OpenAPI JSON at [http://localhost:3001/api-json](http://localhost:3001/api-json)
 * **PostgreSQL Database**: `localhost:5432` (`allchrono`/`allchrono`)
+* **Grafana (metrics/logs/traces)**: [http://localhost:3002](http://localhost:3002) — `admin` / `admin`
+* **Prometheus**: [http://localhost:9090](http://localhost:9090)
+
+The full **LGTM observability stack** (Prometheus metrics, Loki logs, Tempo
+traces, cAdvisor, Grafana dashboards) starts with the same command — see
+[`docs/observability/observability.md`](docs/observability/observability.md).
 
 ---
 
@@ -101,6 +107,7 @@ Detailed Architecture Decision Records (ADRs) are documented under [`docs/adr/`]
 * [Authenticator Console Workflow (`docs/authenticator-console-ui.md`)](docs/authenticator-console-ui.md)
 * [Human-Readable Watch Slugs & Routing Architecture (`docs/human-readable-watch-urls.md`)](docs/human-readable-watch-urls.md)
 * [Passport Integrity & Routing Guide (`docs/passport-integrity-and-routing.md`)](docs/passport-integrity-and-routing.md)
+* [Observability — Metrics, Logs & Traces (`docs/observability/observability.md`)](docs/observability/observability.md)
 * [Removal of Quick Demo Login UI (`docs/remove-quick-demo-login.md`)](docs/remove-quick-demo-login.md)
 * [Technical Improvement Roadmap (`docs/improvements.md`)](docs/improvements.md)
 * [Master Interview Preparation Guide (`docs/interview/interview-preparation.md`)](docs/interview/interview-preparation.md)

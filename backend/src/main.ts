@@ -1,12 +1,23 @@
+// MUST be the first import so OpenTelemetry patches http/express before any
+// framework module is loaded. No-op when OTEL_SDK_DISABLED=true.
+import './observability/tracing';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { JsonLoggerService } from './observability/json-logger';
+import { MetricsService } from './observability/metrics.service';
+import { httpMetricsMiddleware } from './observability/http-metrics.middleware';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    logger: new JsonLoggerService(),
+  });
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
   app.enableCors();
+
+  const metrics = app.get(MetricsService);
+  app.use(httpMetricsMiddleware(metrics));
 
   const config = new DocumentBuilder()
     .setTitle('AllChrono API')
