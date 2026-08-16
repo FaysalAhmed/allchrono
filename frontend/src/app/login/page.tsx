@@ -6,11 +6,12 @@ export const metadata: Metadata = {
   description: 'Sign in to AllChrono to buy authenticated luxury watches.',
 };
 
-export default function LoginPage({
+export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { next?: string };
+  searchParams: Promise<{ next?: string }>;
 }) {
+  const { next } = await searchParams;
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center py-8">
       <div className="flex flex-col items-center gap-4">
@@ -21,7 +22,7 @@ export default function LoginPage({
             console.
           </p>
         </div>
-        <LoginForm next={searchParams.next} />
+        <LoginForm next={next} />
       </div>
     </div>
   );

@@ -17,11 +17,12 @@ const VALID_STATUSES: WatchStatus[] = ['AVAILABLE', 'IN_TRADE', 'SOLD'];
 export default async function CataloguePage({
   searchParams,
 }: {
-  searchParams: { page?: string; status?: string };
+  searchParams: Promise<{ page?: string; status?: string }>;
 }) {
-  const page = Math.max(1, Number(searchParams.page) || 1);
-  const status = VALID_STATUSES.includes(searchParams.status as WatchStatus)
-    ? (searchParams.status as WatchStatus)
+  const { page: pageParam, status: statusParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const status = VALID_STATUSES.includes(statusParam as WatchStatus)
+    ? (statusParam as WatchStatus)
     : undefined;
 
   const { data, meta } = await api.listWatches({

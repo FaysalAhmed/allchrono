@@ -10,10 +10,11 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }): Promise<Metadata> {
+  const { id } = await params;
   try {
-    const watch = await api.getWatch(params.id);
+    const watch = await api.getWatch(id);
     return {
       title: `${watch.brand} ${watch.model}`,
       description: `${watch.brand} ${watch.model} — ref ${watch.referenceNumber}, ${watch.condition} condition. Verified with a service passport on AllChrono.`,
@@ -33,11 +34,12 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
 export default async function WatchDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   let watch;
   try {
-    watch = await api.getWatch(params.id);
+    watch = await api.getWatch(id);
   } catch {
     notFound();
   }
