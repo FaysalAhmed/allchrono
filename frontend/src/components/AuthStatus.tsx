@@ -53,11 +53,13 @@ export function AuthStatus() {
 
     return (
       <div className="flex items-center gap-3">
-        <span className="text-sm text-slate-600">
+        <span className="hidden text-sm text-slate-600 sm:inline">
           Signed in as{' '}
           <span className="font-medium text-slate-900">
             {user.firstName} {user.lastName}
-            <span className="text-slate-500 font-normal">{rolesText}</span>
+            <span className="hidden text-slate-500 font-normal md:inline">
+              {rolesText}
+            </span>
           </span>
         </span>
         <button

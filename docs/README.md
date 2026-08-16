@@ -26,6 +26,7 @@ docs/
 │   ├── api-swagger.md                  <-- Swagger / OpenAPI Endpoint Specifications
 │   ├── authenticator-console-ui.md     <-- Authenticator Console & Verdict Submission Workflow
 │   ├── buyer-purchases-dashboard.md    <-- Buyer Purchases Dashboard & Dispute CTAs
+│   ├── compact-topbar-dropdown-navigation.md <-- Compact Topbar & Menu Dropdown Nav
 │   ├── frontend-rbac-and-role-routing.md <-- Frontend RBAC & Role-Based Console Guard Architecture
 │   ├── human-readable-watch-urls.md     <-- Watch Slug Generation & Dual URL Routing
 │   ├── remove-quick-demo-login.md       <-- Removal of Quick Demo Login UI Guide
@@ -68,6 +69,7 @@ docs/
 * **[Authenticator Console Workflow](authenticator-console-ui.md)** — Authenticator Console UI and verdict submission lifecycle.
 * **[Admin Console Actions](admin-console-actions.md)** — Which trade state transitions admins can drive and how they are authorized.
 * **[Human-Readable Watch Slugs](human-readable-watch-urls.md)** — Watch slug generation and dual UUID/slug URL routing.
+* **[Compact Topbar Dropdown Navigation](ui-features/compact-topbar-dropdown-navigation.md)** — Compact header with a single Menu dropdown for console links.
 * **[Removal of Quick Demo Login](remove-quick-demo-login.md)** — Security refactoring and removal of demo login UI shortcuts.
 
 ---
