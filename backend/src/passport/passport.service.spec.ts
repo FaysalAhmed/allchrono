@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { GENESIS_PREV_HASH, PassportSigner } from './passport-signer.service';
 import { PassportService } from './passport.service';
@@ -77,6 +78,7 @@ describe('PassportService', () => {
         PassportService,
         { provide: PrismaService, useValue: prisma },
         { provide: PassportSigner, useValue: signer },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 

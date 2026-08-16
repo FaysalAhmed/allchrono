@@ -37,6 +37,9 @@ services:
         CLYeise7ZuCvVeZzyZ8MkuuY1AGhRANCAAQLnyKjEItfBcec8VdkRzHSGpIJE7+p
         F6wtr7JIa8uPR9vRtEQ3cCpLeQD6rQsDB/MKSG9jTKhhQ6+yL7FUmDRI
         -----END PRIVATE KEY-----
+      # OpenTelemetry: export traces over OTLP/HTTP to Tempo (see docker/observability).
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+      OTEL_SDK_DISABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,5 +63,98 @@ services:
       # NEXT_PUBLIC_API_URL build arg above so it is baked into the bundle).
       NEXT_PUBLIC_API_URL: http://localhost:3001
 
+  # ---------------------------------------------------------------------------
+  # Observability stack — metrics, logs, traces and dashboards.
+  # See docs/observability/observability.md for the full guide.
+  # ---------------------------------------------------------------------------
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    depends_on:
+      - backend
+      - frontend
+      - cadvisor
+
+  loki:
+    image: grafana/loki:2.9.8
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./docker/observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  promtail:
+    image: grafana/promtail:2.9.8
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker/observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+
+  tempo:
+    image: grafana/tempo:2.4.1
+    restart: unless-stopped
+    ports:
+      - "3200:3200"   # Tempo query frontend (used by Grafana)
+      - "4317:4317"   # OTLP/gRPC traces
+      - "4318:4318"   # OTLP/HTTP traces
+    volumes:
+      - ./docker/observability/tempo/tempo-config.yml:/etc/tempo.yaml:ro
+      - tempo_data:/tmp/tempo
+    command: -config.file=/etc/tempo.yaml
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    devices:
+      - /dev/kmsg
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=10s
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    restart: unless-stopped
+    ports:
+      - "3002:3000"   # 3000 is taken by the frontend
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/allchrono-backend.json
+    volumes:
+      - ./docker/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
 volumes:
   postgres_data:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+  grafana_data:

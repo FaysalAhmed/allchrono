@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
 import { api } from '@/lib/api';
+import { watchDetailViewsTotal } from '@/lib/metrics';
 import type { LedgerEntry } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,8 @@ export default async function WatchDetailPage({
   } catch {
     notFound();
   }
+
+  watchDetailViewsTotal.inc();
 
   let passport;
   try {
