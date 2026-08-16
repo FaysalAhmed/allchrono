@@ -24,6 +24,17 @@ export interface Watch {
   model: string;
   askingPrice: number;
   condition: string;
+  yearOfProduction?: number | null;
+  caseMaterial?: string | null;
+  braceletMaterial?: string | null;
+  caseDiameter?: string | null;
+  bezelMaterial?: string | null;
+  waterResistance?: string | null;
+  dialColor?: string | null;
+  movement?: string | null;
+  powerReserve?: string | null;
+  caliber?: string | null;
+  boxAndPapers?: boolean;
   photos: string[];
   serialNumber: string;
   createdAt: string;
@@ -32,6 +43,8 @@ export interface Watch {
     id: string;
     firstName: string;
     lastName: string;
+    location?: string | null;
+    kycStatus?: string;
   };
   passport: {
     id: string;
@@ -83,6 +96,17 @@ export interface CreateWatchDto {
   condition: string;
   photos: string[];
   serialNumber: string;
+  yearOfProduction?: number;
+  caseMaterial?: string;
+  braceletMaterial?: string;
+  caseDiameter?: string;
+  bezelMaterial?: string;
+  waterResistance?: string;
+  dialColor?: string;
+  movement?: string;
+  powerReserve?: string;
+  caliber?: string;
+  boxAndPapers?: boolean;
 }
 
 export interface AuthUser {

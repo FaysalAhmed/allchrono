@@ -9,6 +9,21 @@ export class WatchSellerDto {
 
   @ApiProperty()
   lastName: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Dealer location shown on the watch detail page',
+    example: 'Geneva, Switzerland',
+  })
+  location?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Dealer verification state used for the badge on the detail page',
+    example: 'VERIFIED',
+  })
+  kycStatus?: string;
 }
 
 export class WatchPassportRefDto {
@@ -50,6 +65,47 @@ export class WatchDto {
     enum: ['NEW_UNWORN', 'MINT', 'EXCELLENT', 'GOOD', 'FAIR'],
   })
   condition: string;
+
+  @ApiProperty({
+    example: 2021,
+    required: false,
+    description: 'Year of production (issue #65).',
+  })
+  yearOfProduction?: number | null;
+
+  @ApiProperty({ example: 'Steel', required: false })
+  caseMaterial?: string | null;
+
+  @ApiProperty({ example: 'Steel', required: false })
+  braceletMaterial?: string | null;
+
+  @ApiProperty({ example: '41mm', required: false })
+  caseDiameter?: string | null;
+
+  @ApiProperty({ example: 'Black ceramic', required: false })
+  bezelMaterial?: string | null;
+
+  @ApiProperty({ example: '300m / 30atm', required: false })
+  waterResistance?: string | null;
+
+  @ApiProperty({ example: 'Black', required: false })
+  dialColor?: string | null;
+
+  @ApiProperty({ example: 'Automatic', required: false })
+  movement?: string | null;
+
+  @ApiProperty({ example: '70h', required: false })
+  powerReserve?: string | null;
+
+  @ApiProperty({ example: 'Cal. 3230', required: false })
+  caliber?: string | null;
+
+  @ApiProperty({
+    example: true,
+    required: false,
+    description: 'Whether the original box and papers ship with the watch.',
+  })
+  boxAndPapers?: boolean;
 
   @ApiProperty({ type: [String], description: 'Image URLs' })
   photos: string[];
