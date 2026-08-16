@@ -22,7 +22,13 @@ describe('WatchesService', () => {
     $transaction: jest.Mock;
   };
 
-  const seller = { id: 'seller-1', firstName: 'Jane', lastName: 'Doe' };
+  const seller = {
+    id: 'seller-1',
+    firstName: 'Jane',
+    lastName: 'Doe',
+    location: 'Geneva, Switzerland',
+    kycStatus: 'VERIFIED',
+  };
 
   const watchRow = {
     id: 'watch-1',
@@ -31,6 +37,17 @@ describe('WatchesService', () => {
     model: 'Submariner',
     askingPrice: 10000,
     condition: 'EXCELLENT',
+    yearOfProduction: 2021,
+    caseMaterial: 'Steel',
+    braceletMaterial: 'Steel',
+    caseDiameter: '41mm',
+    bezelMaterial: 'Black ceramic',
+    waterResistance: '300m / 30atm',
+    dialColor: 'Black',
+    movement: 'Automatic',
+    powerReserve: '70h',
+    caliber: 'Cal. 3230',
+    boxAndPapers: true,
     photos: ['https://example.com/1.jpg'],
     serialNumber: 'SN-001',
     createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -47,6 +64,17 @@ describe('WatchesService', () => {
     model: 'Submariner',
     askingPrice: 10000,
     condition: 'EXCELLENT',
+    yearOfProduction: 2021,
+    caseMaterial: 'Steel',
+    braceletMaterial: 'Steel',
+    caseDiameter: '41mm',
+    bezelMaterial: 'Black ceramic',
+    waterResistance: '300m / 30atm',
+    dialColor: 'Black',
+    movement: 'Automatic',
+    powerReserve: '70h',
+    caliber: 'Cal. 3230',
+    boxAndPapers: true,
     photos: ['https://example.com/1.jpg'],
     serialNumber: 'SN-001',
   };
@@ -97,6 +125,17 @@ describe('WatchesService', () => {
           referenceNumber: 'REF-001',
           sellerId: seller.id,
           passportId: 'passport-1',
+          yearOfProduction: 2021,
+          caseMaterial: 'Steel',
+          braceletMaterial: 'Steel',
+          caseDiameter: '41mm',
+          bezelMaterial: 'Black ceramic',
+          waterResistance: '300m / 30atm',
+          dialColor: 'Black',
+          movement: 'Automatic',
+          powerReserve: '70h',
+          caliber: 'Cal. 3230',
+          boxAndPapers: true,
         }),
       });
       expect(result.id).toBe('watch-1');
@@ -206,6 +245,56 @@ describe('WatchesService', () => {
         serialNumber: 'SN-001',
       });
       expect(result.askingPrice).toBe(10000);
+    });
+
+    it('exposes horological metadata and dealer card fields', async () => {
+      prisma.watch.findFirst.mockResolvedValue(watchRow);
+
+      const result = await service.findOne('watch-1');
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          yearOfProduction: 2021,
+          caseMaterial: 'Steel',
+          braceletMaterial: 'Steel',
+          caseDiameter: '41mm',
+          bezelMaterial: 'Black ceramic',
+          waterResistance: '300m / 30atm',
+          dialColor: 'Black',
+          movement: 'Automatic',
+          powerReserve: '70h',
+          caliber: 'Cal. 3230',
+          boxAndPapers: true,
+          seller: expect.objectContaining({
+            id: 'seller-1',
+            location: 'Geneva, Switzerland',
+            kycStatus: 'VERIFIED',
+          }),
+        }),
+      );
+    });
+
+    it('normalises absent optional fields to null or false', async () => {
+      prisma.watch.findFirst.mockResolvedValue({
+        ...watchRow,
+        yearOfProduction: null,
+        caseMaterial: null,
+        braceletMaterial: null,
+        caseDiameter: null,
+        bezelMaterial: null,
+        waterResistance: null,
+        dialColor: null,
+        movement: null,
+        powerReserve: null,
+        caliber: null,
+        boxAndPapers: false,
+      });
+
+      const result = await service.findOne('watch-1');
+
+      expect(result.yearOfProduction).toBeNull();
+      expect(result.caseMaterial).toBeNull();
+      expect(result.boxAndPapers).toBe(false);
     });
 
     it('throws 404 when the watch does not exist', async () => {

@@ -64,6 +64,12 @@ docker compose exec frontend npm test      # frontend tests
 - Docker must be running before tests that hit the API
 - Integration tests use Supertest against the NestJS app; no browser needed
 - Seed script must run before e2e tests that depend on demo data
+- When validating on a machine where ports 5432/3001/3000 (or sibling projects) are
+  already in use, run an isolated stack with a dedicated project name and host ports:
+  `docker compose -p allchrono-dev65 -f docker-compose.dev65.yml up -d --build`, apply
+  migrations via `DATABASE_URL=postgresql://allchrono:allchrono@localhost:5434/allchrono
+  npx prisma migrate dev` (backend/), seed, run tests, then `docker compose -p
+  allchrono-dev65 ... down -v` and delete the override file
 
 ## Hard Invariants
 - At most one non-terminal Trade per watch (partial unique index + application check)
@@ -89,7 +95,7 @@ Unhappy terminals: `AUTH_FAILED`, `REFUNDED_PRE_SHIP`, `REFUNDED_POST_DELIVERY`,
 | Module | Responsibility |
 |--------|---------------|
 | `trading` | Trade aggregate, state transitions, 7% commission |
-| `watches` | Watch CRUD, listings, Passport link |
+| `watches` | Watch CRUD, listings, Passport link, horological metadata (yearOfProduction, caseMaterial, braceletMaterial, caseDiameter, bezelMaterial, waterResistance, dialColor, movement, powerReserve, caliber, boxAndPapers) |
 | `passport` | Append-only ledger, hash-chain verification, public lookup |
 | `authentication` | Stub admin endpoint for auth verdicts |
 | `escrow` | Funding, holding, releasing, refunding; idempotency keys |
@@ -97,11 +103,11 @@ Unhappy terminals: `AUTH_FAILED`, `REFUNDED_PRE_SHIP`, `REFUNDED_POST_DELIVERY`,
 
 ## Frontend Surfaces
 - **Seller Console** (authenticated): dashboard with state-aware actions, create-listing multi-step form with optimistic UI, trade detail with net payout / commission / SLA / passport history
-- **Buyer Checkout** (public browse + authenticated purchase): SEO-correct catalogue (RSC, search-param pagination), public watch detail with passport history, checkout with client-side idempotency, post-purchase dispute/release CTAs
+- **Buyer Checkout** (public browse + authenticated purchase): SEO-correct catalogue (RSC, search-param pagination), public watch detail with Chrono24-style layout (breadcrumb, gallery carousel + zoom, purchase box with 7% commission breakdown + "Buy Now with Escrow Security" CTA, dealer card with verification/location/SLA, specifications matrix, passport ledger timeline), checkout with client-side idempotency, post-purchase dispute/release CTAs
 
 ## Deliverables
 - `docker-compose.yml` + `README.md` with single-command run
-- Seed script: 1 seller, 1 buyer, 1 authenticator, 3 watches (DRAFT, active SHIPPED, RELEASED + populated passport)
+- Seed script: 1 seller, 1 buyer, 1 authenticator, 3 watches (DRAFT, active SHIPPED, RELEASED + populated passport) with full horological metadata, multi-photo galleries, and a located/verified dealer
 - ≥2 ADRs in `docs/adr/` (3 already exist; preserve unless justified)
 - `docs/walkthrough.md` — state machine, idempotency design, one thing to improve
 

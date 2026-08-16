@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
+import WatchGallery from '@/components/WatchGallery';
+import PriceBreakdown from '@/components/PriceBreakdown';
+import DealerCard from '@/components/DealerCard';
+import SpecificationsMatrix from '@/components/SpecificationsMatrix';
+import PassportTimeline from '@/components/PassportTimeline';
 import { api } from '@/lib/api';
-import type { LedgerEntry } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,13 +27,6 @@ export async function generateMetadata({
     return { title: 'Watch not found' };
   }
 }
-
-const ENTRY_TYPE_LABELS: Record<string, string> = {
-  AUTHENTICATED: 'Authenticated',
-  RE_AUTHENTICATED: 'Re-authenticated',
-  SERVICED: 'Serviced',
-  TRANSFERRED: 'Ownership transferred',
-};
 
 export default async function WatchDetailPage({
   params,
@@ -51,67 +49,118 @@ export default async function WatchDetailPage({
     passport = null;
   }
 
+  const conditionBadgeColor =
+    watch.condition === 'Like new' || watch.condition === 'Excellent'
+      ? 'bg-green-100 text-green-700'
+      : 'bg-amber-100 text-amber-700';
+
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-      <section>
-        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
-          {watch.photos[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={watch.photos[0]}
-              alt={`${watch.brand} ${watch.model}`}
-              className="h-full w-full object-cover"
+    <div className="mx-auto max-w-7xl px-4 py-8">
+      <nav aria-label="Breadcrumb" className="mb-6">
+        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+          <li>
+            <Link href="/" className="hover:text-brand-600">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li>
+            <Link href="/" className="hover:text-brand-600">
+              Luxury Watches
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li className="text-slate-700">{watch.brand}</li>
+          <li aria-hidden="true">›</li>
+          <li aria-current="page" className="font-medium text-slate-900">
+            {watch.model}
+          </li>
+        </ol>
+      </nav>
+
+      <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+        <WatchGallery
+          photos={watch.photos}
+          brand={watch.brand}
+          model={watch.model}
+        />
+
+        <section className="flex flex-col gap-4">
+          <div>
+            <p className="text-sm uppercase tracking-wide text-slate-500">
+              {watch.brand} · Ref {watch.referenceNumber}
+            </p>
+            <h1 className="mt-1 text-3xl font-semibold text-slate-900">
+              {watch.model}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                {watch.condition}
+              </span>
+              {watch.yearOfProduction && (
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                  {watch.yearOfProduction}
+                </span>
+              )}
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${conditionBadgeColor}`}
+              >
+                {watch.status === 'AVAILABLE'
+                  ? 'Available now'
+                  : watch.status === 'IN_TRADE'
+                    ? 'In trade'
+                    : 'Sold'}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-3xl font-semibold text-slate-900">
+            {formatPrice(watch.askingPrice)}
+          </p>
+
+          <PriceBreakdown gross={watch.askingPrice} />
+
+          {watch.available ? (
+            <BuyButton
+              watchId={watch.id}
+              label="Buy Now with Escrow Security"
             />
           ) : (
-            <span className="text-sm text-slate-400">No photo</span>
+            <p className="rounded-md bg-slate-100 px-4 py-3 text-sm text-slate-600">
+              This watch is currently unavailable.
+            </p>
           )}
-        </div>
+
+          <DealerCard seller={watch.seller} />
+
+          <dl className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+            <div>
+              <dt className="text-slate-500">Serial</dt>
+              <dd className="font-mono text-slate-900">{watch.serialNumber}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Passport</dt>
+              <dd className="text-slate-900">
+                {watch.passport ? watch.passport.serialNumber : '—'}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <section className="mt-12">
+        <h2 className="mb-4 text-xl font-semibold text-slate-900">
+          Specifications
+        </h2>
+        <SpecificationsMatrix watch={watch} />
       </section>
 
-      <section className="flex flex-col gap-4">
-        <div>
-          <p className="text-sm uppercase tracking-wide text-slate-500">
-            {watch.brand} · Ref {watch.referenceNumber}
-          </p>
-          <h1 className="text-3xl font-semibold text-slate-900">
-            {watch.model}
-          </h1>
-        </div>
-
-        <p className="text-2xl font-semibold text-slate-900">
-          {formatPrice(watch.askingPrice)}
-        </p>
-
-        {watch.available && <BuyButton watchId={watch.id} />}
-
-        <dl className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-sm">
-          <div>
-            <dt className="text-slate-500">Condition</dt>
-            <dd className="font-medium text-slate-900">{watch.condition}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Serial</dt>
-            <dd className="font-mono text-slate-900">{watch.serialNumber}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Seller</dt>
-            <dd className="text-slate-900">
-              {watch.seller.firstName} {watch.seller.lastName}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Status</dt>
-            <dd className="text-slate-900">{watch.status}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="lg:col-span-2">
+      <section className="mt-12">
         <h2 className="mb-4 text-xl font-semibold text-slate-900">
           Service Passport
         </h2>
         {passport ? (
-          <PassportChain
+          <PassportTimeline
             serial={passport.serial}
             verified={passport.verified}
             entries={passport.entries}
@@ -122,56 +171,6 @@ export default async function WatchDetailPage({
           </p>
         )}
       </section>
-    </div>
-  );
-}
-
-function PassportChain({
-  serial,
-  verified,
-  entries,
-}: {
-  serial: string;
-  verified: boolean;
-  entries: LedgerEntry[];
-}) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white">
-      <div className="flex items-center justify-between border-b border-slate-200 p-4">
-        <p className="font-mono text-sm text-slate-600">{serial}</p>
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-medium ${
-            verified ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-          }`}
-        >
-          {verified ? 'Chain verified' : 'Chain integrity FAILED'}
-        </span>
-      </div>
-      <ol className="divide-y divide-slate-100">
-        {entries.map((entry, index) => (
-          <li key={entry.id} className="flex flex-col gap-1 p-4 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-900">
-                {ENTRY_TYPE_LABELS[entry.type] ?? entry.type}
-              </span>
-              <span className="text-xs text-slate-400">
-                #{index + 1} · {new Date(entry.createdAt).toLocaleDateString()}
-              </span>
-            </div>
-            {Object.keys(entry.payload).length > 0 && (
-              <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs text-slate-600">
-                {JSON.stringify(entry.payload, null, 2)}
-              </pre>
-            )}
-            <p className="truncate font-mono text-xs text-slate-400">
-              thisHash: {entry.thisHash}
-            </p>
-          </li>
-        ))}
-      </ol>
-      {entries.length === 0 && (
-        <p className="p-4 text-sm text-slate-500">No ledger entries yet.</p>
-      )}
     </div>
   );
 }
