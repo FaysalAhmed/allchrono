@@ -1,59 +1,56 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { api, ApiError } from '@/lib/api';
-import type { PassportResponse, Trade } from '@/lib/api';
+import { ApiError } from '@/lib/api';
+import type { Trade } from '@/lib/api';
 import TradeStateBadge from '@/components/TradeStateBadge';
 import { SlaCountdown } from '@/components/SlaCountdown';
+import {
+  useTrade,
+  usePassport,
+  useSubmitForAuth,
+  useRecordAuthVerdict,
+  useRefundPreShip,
+  useMarkDelivered,
+  useRelease,
+  useRefundPostDelivery,
+} from '@/hooks/use-trades';
 
 export default function AdminTradeDetailPage({
   params,
 }: {
   params: { id: string };
 }) {
-  const [trade, setTrade] = useState<Trade | null>(null);
-  const [passport, setPassport] = useState<PassportResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: trade,
+    isLoading: loading,
+    error,
+  } = useTrade(params.id);
+  const { data: passport } = usePassport(trade?.watch?.serialNumber);
+
+  const submitMutation = useSubmitForAuth();
+  const verdictMutation = useRecordAuthVerdict();
+  const refundPreMutation = useRefundPreShip();
+  const deliveredMutation = useMarkDelivered();
+  const releaseMutation = useRelease();
+  const refundPostMutation = useRefundPostDelivery();
+
   const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<'PASS' | 'FAIL' | 'INCONCLUSIVE'>(
     'PASS',
   );
   const [verdictNotes, setVerdictNotes] = useState('');
 
-  const fetchTrade = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api.getTrade(params.id);
-      setTrade(data);
-      if (data.watch?.serialNumber) {
-        try {
-          setPassport(await api.getPassportBySerial(data.watch.serialNumber));
-        } catch {
-          setPassport(null);
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load trade');
-    } finally {
-      setLoading(false);
-    }
-  }, [params.id]);
-
-  useEffect(() => {
-    fetchTrade();
-  }, [fetchTrade]);
-
   async function runAction(name: string, action: () => Promise<Trade>) {
     if (!trade) return;
     setBusy(name);
-    setError(null);
+    setActionError(null);
     try {
-      setTrade(await action());
+      await action();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `${name} failed.`);
+      setActionError(err instanceof ApiError ? err.message : `${name} failed.`);
     } finally {
       setBusy(null);
     }
@@ -81,7 +78,9 @@ export default function AdminTradeDetailPage({
     return (
       <div className="mx-auto max-w-4xl rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
         <p className="font-bold">Error loading trade</p>
-        <p className="mt-1">{error ?? 'Trade not found'}</p>
+        <p className="mt-1">
+          {error instanceof Error ? error.message : 'Trade not found'}
+        </p>
         <Link
           href="/admin"
           className="mt-4 inline-block font-medium text-brand-600 hover:underline"
@@ -200,9 +199,9 @@ export default function AdminTradeDetailPage({
           State Transition Controls
         </h2>
 
-        {error && (
+        {actionError && (
           <p role="alert" className="mt-3 text-sm text-red-600">
-            {error}
+            {actionError}
           </p>
         )}
 
@@ -216,7 +215,7 @@ export default function AdminTradeDetailPage({
                 type="button"
                 disabled={busy !== null}
                 onClick={() =>
-                  runAction('submit', () => api.submitForAuth(trade.id))
+                  runAction('submit', () => submitMutation.mutateAsync(trade.id))
                 }
                 className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
@@ -256,11 +255,11 @@ export default function AdminTradeDetailPage({
                   disabled={busy !== null}
                   onClick={() =>
                     runAction('verdict', () =>
-                      api.recordAuthVerdict(
-                        trade.id,
+                      verdictMutation.mutateAsync({
+                        tradeId: trade.id,
                         verdict,
-                        verdictNotes.trim() || undefined,
-                      ),
+                        notes: verdictNotes.trim() || undefined,
+                      }),
                     )
                   }
                   className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
@@ -287,7 +286,7 @@ export default function AdminTradeDetailPage({
                 disabled={busy !== null}
                 onClick={() =>
                   confirmRefund('refund-pre', 'pre-ship refund', () =>
-                    api.refundPreShip(trade.id),
+                    refundPreMutation.mutateAsync(trade.id),
                   )
                 }
                 className="rounded-md bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
@@ -313,7 +312,9 @@ export default function AdminTradeDetailPage({
                 type="button"
                 disabled={busy !== null}
                 onClick={() =>
-                  runAction('delivered', () => api.markDelivered(trade.id))
+                  runAction('delivered', () =>
+                    deliveredMutation.mutateAsync(trade.id),
+                  )
                 }
                 className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
@@ -331,7 +332,9 @@ export default function AdminTradeDetailPage({
                 type="button"
                 disabled={busy !== null}
                 onClick={() =>
-                  runAction('release', () => api.release(trade.id))
+                  runAction('release', () =>
+                    releaseMutation.mutateAsync(trade.id),
+                  )
                 }
                 className="rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
@@ -351,7 +354,9 @@ export default function AdminTradeDetailPage({
                   type="button"
                   disabled={busy !== null}
                   onClick={() =>
-                    runAction('release', () => api.release(trade.id))
+                    runAction('release', () =>
+                      releaseMutation.mutateAsync(trade.id),
+                    )
                   }
                   className="rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
@@ -362,7 +367,7 @@ export default function AdminTradeDetailPage({
                   disabled={busy !== null}
                   onClick={() =>
                     confirmRefund('refund-post', 'post-delivery refund', () =>
-                      api.refundPostDelivery(trade.id),
+                      refundPostMutation.mutateAsync(trade.id),
                     )
                   }
                   className="rounded-md bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"

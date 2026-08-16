@@ -1,22 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AuthStatus } from './AuthStatus';
 import AdminNavLink from './AdminNavLink';
-import { getAuthUser, onAuthChange, AuthUser } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
 
 export default function Header() {
-  const [user, setUser] = useState<AuthUser | null>(null);
-
-  const syncUser = useCallback(() => {
-    setUser(getAuthUser());
-  }, []);
-
-  useEffect(() => {
-    syncUser();
-    return onAuthChange(syncUser);
-  }, [syncUser]);
+  const user = useAuthStore((s) => s.user);
 
   const roles = user?.roles ?? [];
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');

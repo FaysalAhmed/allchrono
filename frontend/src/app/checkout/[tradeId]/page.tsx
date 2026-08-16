@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, ApiError } from '@/lib/api';
-import type { Trade } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
 import FundEscrowForm from '@/components/FundEscrowForm';
 import PostPurchaseView from '@/components/PostPurchaseView';
+import { useTrade } from '@/hooks/use-trades';
+import { isUnauthorized } from '@/hooks/use-auth';
+import { useAuthStore } from '@/store/auth-store';
 
 export default function CheckoutPage({
   params,
@@ -14,34 +16,38 @@ export default function CheckoutPage({
 }) {
   const router = useRouter();
   const { tradeId } = params;
+  const token = useAuthStore((s) => s.token);
+  const queryClient = useQueryClient();
 
-  const [trade, setTrade] = useState<Trade | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadTrade = useCallback(async () => {
-    try {
-      const result = await api.getTrade(tradeId);
-      setTrade(result);
-      setError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.push(`/login?next=${encodeURIComponent(`/checkout/${tradeId}`)}`);
-        return;
-      }
-      setError(
-        err instanceof ApiError ? err.message : 'Failed to load this trade.',
-      );
-    }
-  }, [tradeId, router]);
+  const { data: trade, error } = useTrade(tradeId);
 
   useEffect(() => {
-    loadTrade();
-  }, [loadTrade]);
+    if (!token) {
+      router.replace(`/login?next=${encodeURIComponent(`/checkout/${tradeId}`)}`);
+      return;
+    }
+    if (error && isUnauthorized(error)) {
+      router.replace(
+        `/login?next=${encodeURIComponent(`/checkout/${tradeId}`)}`,
+      );
+    }
+  }, [token, error, router, tradeId]);
+
+  const syncTrade = (updated: typeof trade) => {
+    if (updated) queryClient.setQueryData(['trade', tradeId], updated);
+  };
 
   if (error) {
+    if (isUnauthorized(error)) {
+      return (
+        <p className="py-8 text-sm text-slate-500" aria-busy="true">
+          Redirecting to sign in…
+        </p>
+      );
+    }
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-red-600">
-        {error}
+        {error instanceof Error ? error.message : 'Failed to load this trade.'}
       </div>
     );
   }
@@ -69,10 +75,10 @@ export default function CheckoutPage({
         <FundEscrowForm
           tradeId={trade.id}
           suggestedAmount={trade.grossPrice}
-          onFunded={setTrade}
+          onFunded={syncTrade}
         />
       ) : (
-        <PostPurchaseView trade={trade} onUpdated={setTrade} />
+        <PostPurchaseView trade={trade} onUpdated={syncTrade} />
       )}
     </div>
   );

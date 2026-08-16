@@ -1,59 +1,36 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { RequireAuth } from '@/components/RequireAuth';
-import { api, getAuthToken, type Trade } from '@/lib/api';
+import { useTrades, useRecordAuthVerdict } from '@/hooks/use-trades';
+import type { Trade } from '@/lib/api';
 
 function AuthenticatorDashboard() {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: trades, isLoading: loading } = useTrades();
+  const recordVerdict = useRecordAuthVerdict();
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);
   const [verdict, setVerdict] = useState<'PASS' | 'FAIL'>('PASS');
   const [notes, setNotes] = useState('');
   const [photoHashes, setPhotoHashes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  const fetchTrades = async () => {
-    try {
-      setLoading(true);
-      const token = getAuthToken() ?? undefined;
-      const data = await api.listTrades(token);
-      setTrades(Array.isArray(data) ? (data as unknown as Trade[]) : []);
-    } catch {
-      setFeedback({ type: 'error', message: 'Failed to load trades.' });
-      setTrades([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchTrades();
-  }, []);
 
   const handleRecordVerdict = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTrade) return;
 
     try {
-      setSubmitting(true);
       setFeedback(null);
-      const token = getAuthToken() ?? undefined;
       const parsedHashes = photoHashes
         .split(',')
         .map((h) => h.trim())
         .filter(Boolean);
 
-      await api.recordAuthVerdict(
-        selectedTrade.id,
-        {
-          verdict,
-          notes: notes || undefined,
-          photoHashes: parsedHashes.length > 0 ? parsedHashes : undefined,
-        },
-        token,
-      );
+      await recordVerdict.mutateAsync({
+        tradeId: selectedTrade.id,
+        verdict,
+        notes: notes || undefined,
+        photoHashes: parsedHashes,
+      });
 
       setFeedback({
         type: 'success',
@@ -62,14 +39,11 @@ function AuthenticatorDashboard() {
       setSelectedTrade(null);
       setNotes('');
       setPhotoHashes('');
-      await fetchTrades();
     } catch (err) {
       setFeedback({
         type: 'error',
         message: err instanceof Error ? err.message : 'Failed to record verdict.',
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -242,10 +216,10 @@ function AuthenticatorDashboard() {
                     </button>
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={recordVerdict.isPending}
                       className="rounded-md bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                     >
-                      {submitting ? 'Submitting...' : 'Submit Verdict'}
+                      {recordVerdict.isPending ? 'Submitting...' : 'Submit Verdict'}
                     </button>
                   </div>
                 </form>

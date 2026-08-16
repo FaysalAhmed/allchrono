@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api, CreateWatchDto } from '@/lib/api';
+import type { CreateWatchDto } from '@/lib/api';
+import { useCreateWatch } from '@/hooks/use-watches';
 
 export default function CreateListingPage() {
   const router = useRouter();
+  const createWatch = useCreateWatch();
 
   // Multi-step state (1, 2, 3)
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -24,7 +26,6 @@ export default function CreateListingPage() {
 
   // Validation & Submission State
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [optimisticSuccess, setOptimisticSuccess] = useState(false);
 
   // Step 1 Validation
@@ -73,17 +74,15 @@ export default function CreateListingPage() {
 
     // Optimistic UI state trigger
     setOptimisticSuccess(true);
-    setSubmitting(true);
     setError(null);
 
     try {
-      await api.createWatch(dto);
+      await createWatch.mutateAsync(dto);
       // Success! Navigate to seller dashboard with a created flag
       router.push('/seller?created=1');
     } catch (err) {
       // Rollback Path: Server error occurred!
       setOptimisticSuccess(false);
-      setSubmitting(false);
       setError(
         err instanceof Error
           ? `Rollback: Listing creation failed on server (${err.message}).`
@@ -333,10 +332,10 @@ export default function CreateListingPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={createWatch.isPending}
                   className="rounded-md bg-emerald-600 px-6 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {submitting ? 'Creating Listing...' : 'Publish Listing & Passport'}
+                  {createWatch.isPending ? 'Creating Listing...' : 'Publish Listing & Passport'}
                 </button>
               </div>
             </div>

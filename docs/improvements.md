@@ -96,11 +96,11 @@ This document outlines key technical, architectural, operational, and UX improve
   * Implement a NestJS Gateway (`@WebSocketGateway()`) or SSE endpoint (`GET /trades/:id/stream`).
   * Subscribe Next.js client components to trade events so state changes (e.g., `AUTH_PASSED`, `ESCROW_FUNDED`, `DELIVERED`) update the UI reactively in real time.
 
-### 4.2 Optimistic UI Mutations & SWR / React Query Integration
-* **Current Limitation**: Actions like marking a watch as shipped or funding escrow block on full server HTTP response before updating state.
+### 4.2 Optimistic UI Mutations on Top of TanStack Query
+* **Current Limitation**: Actions like marking a watch as shipped or funding escrow block on full server HTTP response before updating state. Server-state fetching now runs through **TanStack Query** (see `docs/state-management-architecture.md`), but the mutations are non-optimistic: they await the server response and then update the cache via `setQueryData`.
 * **Proposed Solution**:
-  * Upgrade frontend data fetching to **TanStack Query (React Query)** or **SWR**.
-  * Use optimistic UI mutations to render immediate state transitions locally, reverting gracefully with toast alerts if the API returns an error.
+  * Layer **optimistic UI mutations** on the existing TanStack Query hooks: apply the predicted trade state to the cache immediately (`onMutate`), roll back to the pre-mutation snapshot if the API rejects (`onError`).
+  * Pair with toast alerts and background revalidation via `invalidateQueries(['trades'])` for cross-page consistency.
 
 ### 4.3 End-to-End Browser Testing with Playwright
 * **Current Limitation**: Testing currently covers NestJS unit/integration specs and React component tests, but lacks full browser E2E test coverage.

@@ -9,14 +9,16 @@
 ## 1. Overview
 
 The frontend (`frontend/src/`) is Next.js 14.2.35 + React 18 + Tailwind, using the
-**App Router** (`frontend/src/app/`). There is no SWR / React Query / Redux — data
-fetching and "cache" management are hand-rolled in `frontend/src/lib/api.ts`. The UI
-is deliberately split into two regimes:
+**App Router** (`frontend/src/app/`). Server state is managed with **TanStack Query
+(React Query v5)** and client auth/session state with **Zustand** (see
+[`state-management-architecture.md`](../state-management-architecture.md)); the thin
+`frontend/src/lib/api.ts` layer remains as the typed fetch wrapper. The UI is
+deliberately split into two regimes:
 
 | Regime | Pages | Rendering | Data source |
 | :--- | :--- | :--- | :--- |
 | **Public / SEO** | `/` catalogue, `/watches/[id]` detail | **Server components (RSC)** | Server-side `fetch` to `API_URL` |
-| **Private / interactive** | `/checkout/[tradeId]`, `/seller/*`, `/purchases`, `/admin/*`, `/authenticator`, `/login` | **Client components** (`'use client'`) | Client-side `useEffect` fetch with Bearer token |
+| **Private / interactive** | `/checkout/[tradeId]`, `/seller/*`, `/purchases`, `/admin/*`, `/authenticator`, `/login` | **Client components** (`'use client'`) | TanStack Query hooks (`useTrades`, `useTrade`, …) with Bearer token from the Zustand auth store |
 
 ---
 
@@ -42,12 +44,13 @@ anything that is private or interactive is a client component.**
 
 Authentication is deliberately **client-side token presence**, not a server session:
 
-- Token + cached user profile live in `localStorage`, mirrored by module-level
-  variables in `lib/api.ts:172`.
-- `setAuthToken()` / `setAuthUser()` dispatch a `window` `auth-change` event so
-  listeners (`AuthStatus`, `RequireAuth`) re-evaluate on login/logout.
+- Token + cached user profile live in a **Zustand store persisted to `localStorage`
+  under `allchrono-auth`** (`store/auth-store.ts`), replacing the previous module-level
+  variables and `window 'auth-change'` event bus.
+- `api.request()` reads the token from the store, and `useMe` refreshes the user
+  profile; on 401 the store is cleared.
 - Consequence: private pages render a loading shell ("Checking session…") until the
-  client effect runs; the server never verifies the token at page-render time. The
+  client hydrates; the server never verifies the token at page-render time. The
   backend still enforces authorization per-request via `RolesGuard` — the client gate
   is UX, the server guard is security.
 
@@ -67,11 +70,17 @@ Authentication is deliberately **client-side token presence**, not a server sess
 
 ### 3.2 Client-side (private pages)
 
-- Hand-rolled `useEffect + useState + useCallback` fetching. Each private page owns a
-  local "load" function (e.g. `loadTrade` in `app/checkout/[tradeId]/page.tsx:18`,
-  `fetchTradeDetails` in `app/seller/trades/[id]/page.tsx:37`).
-- Loading, error, and success are three explicit states rendered by each page; there
-  is no shared data layer or request deduplication.
+- **TanStack Query hooks** own all authenticated reads and writes
+  (`hooks/use-trades.ts`, `hooks/use-watches.ts`, `hooks/use-auth.ts`). Each private
+  page subscribes to the relevant query (e.g. `useTrade(tradeId)` in
+  `app/checkout/[tradeId]/page.tsx`, `usePassport(serial)` in the seller/admin trade
+  detail pages) and triggers mutations for state transitions.
+- The `QueryClient` is created once per request in `providers.tsx`
+  (`makeQueryClient()`) with `staleTime: 15s`, `refetchOnWindowFocus: false`, and
+  `retry: 1` on queries / `retry: 0` on mutations.
+- Queries are **enabled only while the auth store holds a token**, so unauthenticated
+  visitors never fire authorized requests and tests can control them via
+  `seedAuth()` (`test-utils.tsx`).
 
 ### 3.3 The environment seam
 
@@ -103,28 +112,30 @@ two backend round-trips. Cheap at this scale; a `cache()`-wrapped fetch or React
 
 ## 4. Mutation & Cache Invalidation
 
-There is **no client-side cache** (no SWR/React Query), so "invalidation" is manual
-and mutation responses drive UI updates directly:
+Mutations are **TanStack Query `useMutation` hooks**, and invalidation is automatic:
 
-| Mutation | Client flow | Invalidation |
+| Mutation | Hook | Cache invalidation |
 | :--- | :--- | :--- |
-| Login / logout | `api.login` then store token/user (`LoginForm.tsx:24`) | `router.refresh()` re-renders server components |
-| Create listing | `api.createWatch` → `router.push('/seller?created=1')` | Public catalogue is `no-store`, so next request is fresh |
-| Fund escrow | `FundEscrowForm` → `onFunded(trade)` callback | Checkout page does `setTrade(result)` (optimistic) |
-| Trade state actions (ship, dispute, release…) | `api.*` → `setTrade(result)` | Seller/purchases pages re-fetch on the action or on mount |
+| Login / logout | `useLogin`, `useLogout` (in `hooks/use-auth.ts`) | `useLogout` calls `queryClient.clear()` to avoid cross-session cache leaks |
+| Create listing | `useCreateWatch` → `router.push('/seller?created=1')` | Public catalogue is `no-store`, so next request is fresh |
+| Fund escrow | `useFundEscrow` (409 idempotency retry inside the hook) | `onFunded(trade)` callback updates the checkout page |
+| Trade state actions (ship, dispute, release…) | `useSubmitForAuth`, `useMarkShipped`, `useRelease`, `useDispute`, … | `useTradeCacheUpdater()` = `setQueryData(['trade', id])` + `invalidateQueries(['trades'])` |
 
 Notable patterns:
 
+- **All trade mutations share `useTradeCacheUpdater()`** (`hooks/use-trades.ts`), so a
+  successful transition immediately updates the focused trade detail and refetches
+  list dashboards — no manual `setTrade(result)` wiring left in pages.
 - **No `revalidatePath` / `revalidateTag` anywhere.** Invalidation is a non-issue on
   public pages because they are `no-store`/`force-dynamic` — they are re-fetched on
   every request. This trades server work for staleness-freedom.
-- **Client-side idempotency is real.** `FundEscrowForm.tsx:40` persists an
+- **Client-side idempotency is real.** `FundEscrowForm`/`useFundEscrow` persist an
   `Idempotency-Key` in `localStorage` per trade (`allchrono.idempotency.<tradeId>`),
-  reuses it across retries, and **regenerates it on a 409** (`FundEscrowForm.tsx:50`).
-  This pairs with the backend's idempotent escrow funding (see
+  reuse it across retries, and **regenerate it on a 409**. This pairs with the
+  backend's idempotent escrow funding (see
   [`idempotent-escrow-funding.md`](./idempotent-escrow-funding.md)).
 - **"Optimistic UI" caveat**: the create-listing "optimistic UI"
-  (`app/seller/list/new/page.tsx:75`) is a **status banner, not true optimistic
+  (`app/seller/list/new/page.tsx`) is a **status banner, not true optimistic
   update** — it shows a "submitted" message before the request resolves and performs
   explicit rollback on error. It does not optimistically render the would-be new
   state. Correct for a take-home, but be precise about the term in interviews.
@@ -166,13 +177,16 @@ What actually happens on navigation to, say, `/seller/trades/[id]`:
 
 1. Server sends a minimal HTML shell + JS.
 2. `'use client'` page mounts, `RequireAuth` checks the token synchronously.
-3. `useEffect` fires the client fetch; the UI shows a loading state ("Checking
+3. TanStack Query fires the query; the UI shows a loading state ("Checking
    session…", "Loading trades…", etc.).
 4. Data arrives → real content renders.
 
 Honest positives in the codebase:
 
-- The auth gate is **synchronous** (localStorage), so the loading shell is brief.
+- The auth gate is **synchronous** (Zustand store rehydrated from `localStorage`), so
+  the loading shell is brief.
+- TanStack Query **deduplicates and caches** fetches (`staleTime: 15s`), so
+  navigating list → detail does not re-request data it already has.
 - `Suspense` wraps the seller dashboard (`app/seller/page.tsx`) to defer its child
   render.
 - Countdown widgets (`SlaCountdown`, `DisputeCountdown`) are **client-only islands** —
@@ -199,6 +213,9 @@ components).** The tradeoff is a scope decision, not an oversight.
 | Concern | File |
 | :--- | :--- |
 | Fetch layer + token/idempotency storage | `frontend/src/lib/api.ts` |
+| Auth + session client state (Zustand, persisted) | `frontend/src/store/auth-store.ts` |
+| QueryClient provider wiring | `frontend/src/providers.tsx`, `frontend/src/app/layout.tsx` |
+| Query/mutation hooks | `frontend/src/hooks/use-auth.ts`, `use-trades.ts`, `use-watches.ts` |
 | Public catalogue (RSC) | `frontend/src/app/page.tsx` |
 | Public watch detail (RSC + `generateMetadata`) | `frontend/src/app/watches/[id]/page.tsx` |
 | Checkout (client, idempotent funding) | `frontend/src/app/checkout/[tradeId]/page.tsx`, `frontend/src/components/FundEscrowForm.tsx` |

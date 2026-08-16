@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PostPurchaseView from './PostPurchaseView';
 import { api } from '@/lib/api';
 import type { Trade } from '@/lib/api';
+import { renderWithProviders } from '@/test-utils';
 
 function makeTrade(overrides: Partial<Trade> = {}): Trade {
   return {
@@ -46,7 +47,7 @@ describe('PostPurchaseView', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-10T12:00:00.000Z'));
     try {
-      render(
+      renderWithProviders(
         <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
       );
       expect(screen.getByText(/Dispute window closes in/)).toBeInTheDocument();
@@ -59,7 +60,7 @@ describe('PostPurchaseView', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-02-01T00:00:00.000Z'));
     try {
-      render(
+      renderWithProviders(
         <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
       );
       expect(
@@ -76,7 +77,7 @@ describe('PostPurchaseView', () => {
     );
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
     );
 
@@ -94,7 +95,7 @@ describe('PostPurchaseView', () => {
     );
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
     );
 
@@ -116,7 +117,7 @@ describe('PostPurchaseView', () => {
     jest.spyOn(api, 'dispute');
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
     );
 
@@ -129,7 +130,7 @@ describe('PostPurchaseView', () => {
   });
 
   it('hides post-purchase actions for a released trade', () => {
-    render(
+    renderWithProviders(
       <PostPurchaseView
         trade={makeTrade({ state: 'RELEASED' })}
         onUpdated={onUpdated}
@@ -149,7 +150,7 @@ describe('PostPurchaseView', () => {
     );
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <PostPurchaseView
         trade={makeTrade({
           state: 'ESCROW_FUNDED',
@@ -175,7 +176,7 @@ describe('PostPurchaseView', () => {
   });
 
   it('does not offer release while escrow is funded or shipped', () => {
-    render(
+    renderWithProviders(
       <PostPurchaseView
         trade={makeTrade({
           state: 'ESCROW_FUNDED',
@@ -192,7 +193,7 @@ describe('PostPurchaseView', () => {
   });
 
   it('shows tracking and no release while in transit', () => {
-    render(
+    renderWithProviders(
       <PostPurchaseView
         trade={makeTrade({
           state: 'SHIPPED',
@@ -219,7 +220,7 @@ describe('PostPurchaseView', () => {
     );
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <PostPurchaseView
         trade={makeTrade({
           state: 'DISPUTED',

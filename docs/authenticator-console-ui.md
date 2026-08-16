@@ -89,6 +89,6 @@ listTrades(token?: string): Promise<SellerTradeProjection[]> {
 ```
 
 ### 2. Token Synchronization & Render Safety (`authenticator/page.tsx`)
-* **Token Retrieval**: Updated token resolution to use `getAuthToken()` from `@/lib/api` (which targets `allchrono.token` in `localStorage`), aligning with authentication session management.
+* **Token Retrieval**: Token resolution now comes from the Zustand auth store (`useAuthStore` persisted under `allchrono-auth`), injected automatically by `api.request()` — the authenticator page subscribes via `useTrades` (`hooks/use-trades.ts`) and records verdicts via `useRecordAuthVerdict`.
 * **Defensive Rendering**: Secured trade array filtering with fallback checks `(trades || []).filter(...)` to guarantee the UI remains resilient during initial data fetch or network failures.
 

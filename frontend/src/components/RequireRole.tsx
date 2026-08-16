@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, clearStoredToken, getAuthToken } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
+import { useMe, useLogout, isUnauthorized } from '@/hooks/use-auth';
 
 export function RequireRole({
   roles,
@@ -12,30 +13,36 @@ export function RequireRole({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const token = useAuthStore((s) => s.token);
+  const setUser = useAuthStore((s) => s.setUser);
+  const signOut = useLogout();
+
+  const { data: me, isLoading, error } = useMe();
 
   useEffect(() => {
-    async function check() {
-      if (!getAuthToken()) {
-        router.replace('/login');
-        return;
-      }
-      try {
-        const me = await api.getMe();
-        if (me.roles.some((role) => roles.includes(role))) {
-          setAllowed(true);
-          return;
-        }
-        router.replace('/');
-      } catch {
-        clearStoredToken();
-        router.replace('/login');
-      }
-    }
-    void check();
-  }, [router, roles]);
+    if (me) setUser(me);
+  }, [me, setUser]);
 
-  if (allowed !== true) {
+  useEffect(() => {
+    if (!token) {
+      router.replace('/login');
+    }
+  }, [token, router]);
+
+  useEffect(() => {
+    if (error && isUnauthorized(error)) {
+      signOut();
+      router.replace('/login');
+    }
+  }, [error, router, signOut]);
+
+  useEffect(() => {
+    if (me && !me.roles.some((role) => roles.includes(role))) {
+      router.replace('/');
+    }
+  }, [me, roles, router]);
+
+  if (!token || (isLoading && !me) || (me && !me.roles.some((role) => roles.includes(role)))) {
     return (
       <div className="py-12 text-center text-sm text-slate-500">
         Checking access...

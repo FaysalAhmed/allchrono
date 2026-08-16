@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { getAuthUser } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
 
 export default function AdminNavLink() {
-  const user = getAuthUser();
+  const user = useAuthStore((s) => s.user);
   const isAdmin = (user?.roles ?? []).includes('ADMIN');
 
   if (!isAdmin) {

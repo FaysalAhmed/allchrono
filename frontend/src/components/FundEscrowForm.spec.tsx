@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FundEscrowForm from './FundEscrowForm';
 import { api, ApiError, Trade } from '@/lib/api';
+import { renderWithProviders } from '@/test-utils';
 
 describe('FundEscrowForm', () => {
   const onFunded = jest.fn();
@@ -28,7 +29,7 @@ describe('FundEscrowForm', () => {
     mockFundEscrow();
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <FundEscrowForm
         tradeId="trade-1"
         suggestedAmount={12500}
@@ -48,7 +49,7 @@ describe('FundEscrowForm', () => {
     mockFundEscrow();
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <FundEscrowForm
         tradeId="trade-1"
         suggestedAmount={12500}
@@ -80,7 +81,7 @@ describe('FundEscrowForm', () => {
       } as Trade);
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <FundEscrowForm
         tradeId="trade-1"
         suggestedAmount={12500}
@@ -113,7 +114,7 @@ describe('FundEscrowForm', () => {
       .mockRejectedValue(new ApiError(400, 'Invalid amount'));
     const user = userEvent.setup();
 
-    render(
+    renderWithProviders(
       <FundEscrowForm
         tradeId="trade-1"
         suggestedAmount={12500}

@@ -13,8 +13,8 @@ To prevent unauthorized access between user roles (e.g. a `BUYER` accessing the 
 
 When a route wrapped in `<RequireAuth allowedRoles={['SELLER', 'ADMIN']}>` is accessed:
 
-1. **Authentication Check**: Verifies that a valid JWT token exists (`getAuthToken()`). If missing, redirects to `/login`.
-2. **Role Verification**: Retrieves the authenticated user (`getAuthUser()`) and evaluates `user.roles` against `allowedRoles`.
+1. **Authentication Check**: Verifies that a valid JWT token exists in the Zustand auth store (`useAuthStore.getState().token`, persisted under `allchrono-auth`). If missing, redirects to `/login`.
+2. **Role Verification**: Reads the authenticated user from the auth store (refreshed via the `useMe` query) and evaluates `user.roles` against `allowedRoles`.
 3. **Access Restricted UI**: If the user lacks the required role (e.g. a `BUYER` accessing `/seller`), `RequireAuth` blocks access to children components and renders a friendly "Access Restricted" banner:
    - Displays current user name and active roles.
    - Provides clear Call-to-Actions (CTAs) to return to the watch catalogue or sign in with a different account.
@@ -23,7 +23,7 @@ When a route wrapped in `<RequireAuth allowedRoles={['SELLER', 'ADMIN']}>` is ac
 
 ## 2. Dynamic Navigation Links ([`Header.tsx`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/components/Header.tsx))
 
-The header navigation bar subscribes to authentication changes via `onAuthChange`:
+The header navigation bar renders reactively from the Zustand auth store (via the `useAuthStore` hook) — no event bus required:
 - **Catalogue (`/`)**: Visible to all users.
 - **My Purchases (`/purchases`)**: Visible to all users.
 - **Seller Console (`/seller`)**: Visible to users with `SELLER` or `ADMIN` roles (or unauthenticated visitors). Hidden when signed in as a `BUYER`.
