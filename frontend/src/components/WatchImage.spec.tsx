@@ -14,7 +14,7 @@ describe('WatchImage Component', () => {
       <WatchImage
         src="https://images.allchrono.dev/rolex-123.jpg"
         alt="Rolex Submariner"
-      />
+      />,
     );
     const img = screen.getByAltText('Rolex Submariner');
     expect(img).toBeInTheDocument();
@@ -26,7 +26,7 @@ describe('WatchImage Component', () => {
       <WatchImage
         src="https://valid-domain.com/watch.jpg"
         alt="Rolex Submariner"
-      />
+      />,
     );
     const img = screen.getByAltText('Rolex Submariner');
     expect(img.getAttribute('src')).toContain('valid-domain.com');

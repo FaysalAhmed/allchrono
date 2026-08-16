@@ -89,9 +89,7 @@ describe('AdminDashboard', () => {
       screen.getByPlaceholderText('Notes (optional)'),
       'case aftermarket',
     );
-    await user.click(
-      screen.getByRole('button', { name: 'Submit verdict' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Submit verdict' }));
 
     await waitFor(() =>
       expect(api.recordAuthVerdict).toHaveBeenCalledWith(
@@ -111,9 +109,7 @@ describe('AdminDashboard', () => {
     render(<AdminDashboard />);
 
     await screen.findByText('Release to seller');
-    await user.click(
-      screen.getByRole('button', { name: 'Release to seller' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Release to seller' }));
 
     await waitFor(() => expect(api.release).toHaveBeenCalledWith('trade-1'));
   });

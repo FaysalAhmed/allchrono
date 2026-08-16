@@ -25,7 +25,9 @@ export default function CheckoutPage({
       setError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        router.push(`/login?next=${encodeURIComponent(`/checkout/${tradeId}`)}`);
+        router.push(
+          `/login?next=${encodeURIComponent(`/checkout/${tradeId}`)}`,
+        );
         return;
       }
       setError(

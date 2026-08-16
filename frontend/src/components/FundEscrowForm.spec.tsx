@@ -39,7 +39,11 @@ describe('FundEscrowForm', () => {
     await user.click(screen.getByRole('button', { name: 'Fund escrow' }));
 
     await waitFor(() => {
-      expect(api.fundEscrow).toHaveBeenCalledWith('trade-1', 12500, 'saved-key');
+      expect(api.fundEscrow).toHaveBeenCalledWith(
+        'trade-1',
+        12500,
+        'saved-key',
+      );
     });
     expect(onFunded).toHaveBeenCalled();
   });

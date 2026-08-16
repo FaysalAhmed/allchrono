@@ -27,7 +27,10 @@ function HeaderSearchBar() {
   };
 
   return (
-    <form onSubmit={handleSearchSubmit} className="hidden lg:flex flex-1 max-w-md relative">
+    <form
+      onSubmit={handleSearchSubmit}
+      className="hidden lg:flex flex-1 max-w-md relative"
+    >
       <input
         type="text"
         placeholder="Search Rolex, Patek Philippe, Audemars Piguet, Ref #..."
@@ -41,7 +44,12 @@ function HeaderSearchBar() {
         stroke="currentColor"
         viewBox="0 0 24 24"
       >
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
       </svg>
       {searchQuery && (
         <button
@@ -73,7 +81,8 @@ export default function Header() {
 
   const roles = user?.roles ?? [];
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
-  const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
+  const isAuthenticator =
+    roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
 
   return (
     <header className="sticky top-0 z-50 shadow-md">
@@ -83,13 +92,21 @@ export default function Header() {
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-brand-gold animate-pulse"></span>
-              <strong className="text-brand-ivory font-medium font-sans">AllChrono Execution Layer:</strong>
-              <span className="text-brand-gold font-medium">Cryptographically Secured & Escrow Protected</span>
+              <strong className="text-brand-ivory font-medium font-sans">
+                AllChrono Execution Layer:
+              </strong>
+              <span className="text-brand-gold font-medium">
+                Cryptographically Secured & Escrow Protected
+              </span>
             </span>
           </div>
           <div className="flex items-center gap-4 text-xs font-mono">
             <span className="text-brand-gold font-medium flex items-center gap-1.5">
-              <svg className="h-3.5 w-3.5 text-brand-gold" fill="currentColor" viewBox="0 0 256 256">
+              <svg
+                className="h-3.5 w-3.5 text-brand-gold"
+                fill="currentColor"
+                viewBox="0 0 256 256"
+              >
                 <path d="M208,40H48A16,16,0,0,0,32,56V200a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm-8,144H56V72H200V184Z"></path>
               </svg>
               Fixed 7% Commission Guarantee
@@ -122,9 +139,11 @@ export default function Header() {
           </Link>
 
           {/* Quick Search Bar wrapped in Suspense */}
-          <Suspense fallback={
-            <div className="hidden lg:flex flex-1 max-w-md h-10 bg-white rounded border border-[#EAEAEA] animate-pulse" />
-          }>
+          <Suspense
+            fallback={
+              <div className="hidden lg:flex flex-1 max-w-md h-10 bg-white rounded border border-[#EAEAEA] animate-pulse" />
+            }
+          >
             <HeaderSearchBar />
           </Suspense>
 

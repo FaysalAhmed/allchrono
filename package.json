@@ -1,0 +1,34 @@
+{
+  "name": "allchrono",
+  "version": "1.1.0",
+  "private": true,
+  "description": "AllChrono monorepo root — pre-commit quality gates (husky + lint-staged + prettier)",
+  "scripts": {
+    "prepare": "husky",
+    "lint:staged": "lint-staged",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "lint:check": "npm --prefix backend run lint:check && npm --prefix frontend run lint:check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test scripts/quality-gates.test.mjs"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.2.10",
+    "prettier": "^3.3.3"
+  },
+  "lint-staged": {
+    "backend/**/*.ts": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "frontend/**/*.{ts,tsx}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{json,css}": [
+      "prettier --write"
+    ]
+  }
+}

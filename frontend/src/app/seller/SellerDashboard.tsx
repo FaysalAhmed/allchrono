@@ -63,9 +63,7 @@ export function SellerDashboard() {
     setActionLoadingId(tradeId);
     try {
       const updated = await api.submitForAuth(tradeId);
-      setTrades((prev) =>
-        prev.map((t) => (t.id === tradeId ? updated : t)),
-      );
+      setTrades((prev) => prev.map((t) => (t.id === tradeId ? updated : t)));
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Submit for auth failed');
     } finally {
@@ -80,14 +78,19 @@ export function SellerDashboard() {
     setShippingLoading(true);
     setShippingError(null);
     try {
-      const updated = await api.markShipped(shippingTradeId, trackingNumber.trim());
+      const updated = await api.markShipped(
+        shippingTradeId,
+        trackingNumber.trim(),
+      );
       setTrades((prev) =>
         prev.map((t) => (t.id === shippingTradeId ? updated : t)),
       );
       setShippingTradeId(null);
       setTrackingNumber('');
     } catch (err) {
-      setShippingError(err instanceof Error ? err.message : 'Mark shipped failed');
+      setShippingError(
+        err instanceof Error ? err.message : 'Mark shipped failed',
+      );
     } finally {
       setShippingLoading(false);
     }
@@ -104,7 +107,8 @@ export function SellerDashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Seller Console</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Manage watch listings, active trade lifecycle, net payouts, and shipment SLAs.
+            Manage watch listings, active trade lifecycle, net payouts, and
+            shipment SLAs.
           </p>
         </div>
         <Link
@@ -144,9 +148,7 @@ export function SellerDashboard() {
           <p className="mt-2 text-3xl font-bold text-brand-600">
             {trades.filter((t) => ACTIVE_STATES.includes(t.state)).length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Trades in progress
-          </p>
+          <p className="mt-1 text-xs text-slate-500">Trades in progress</p>
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -162,7 +164,9 @@ export function SellerDashboard() {
 
       <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <h2 className="font-semibold text-slate-900">Trades & State-Aware Actions</h2>
+          <h2 className="font-semibold text-slate-900">
+            Trades & State-Aware Actions
+          </h2>
           <button
             onClick={fetchData}
             className="text-xs font-medium text-brand-600 hover:text-brand-700"
@@ -172,7 +176,9 @@ export function SellerDashboard() {
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">Loading trades...</div>
+          <div className="p-8 text-center text-sm text-slate-500">
+            Loading trades...
+          </div>
         ) : error ? (
           <div className="p-8 text-center text-sm text-red-600">{error}</div>
         ) : trades.length === 0 ? (
@@ -210,7 +216,8 @@ export function SellerDashboard() {
                           {trade.watch?.brand} {trade.watch?.model}
                         </div>
                         <div className="text-xs text-slate-500">
-                          ID: {trade.id.slice(0, 8)} &bull; Ref: {trade.watch?.referenceNumber}
+                          ID: {trade.id.slice(0, 8)} &bull; Ref:{' '}
+                          {trade.watch?.referenceNumber}
                         </div>
                       </td>
 
@@ -220,16 +227,16 @@ export function SellerDashboard() {
                             isReleased
                               ? 'bg-emerald-100 text-emerald-800'
                               : isAuthFailed || isDisputed
-                              ? 'bg-red-100 text-red-800'
-                              : isEscrowFunded
-                              ? 'bg-blue-100 text-blue-800'
-                              : isShipped
-                              ? 'bg-purple-100 text-purple-800'
-                              : isDelivered
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : isAuthPassed
-                              ? 'bg-cyan-100 text-cyan-800'
-                              : 'bg-amber-100 text-amber-800'
+                                ? 'bg-red-100 text-red-800'
+                                : isEscrowFunded
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : isShipped
+                                    ? 'bg-purple-100 text-purple-800'
+                                    : isDelivered
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : isAuthPassed
+                                        ? 'bg-cyan-100 text-cyan-800'
+                                        : 'bg-amber-100 text-amber-800'
                           }`}
                         >
                           {trade.state}
@@ -252,7 +259,9 @@ export function SellerDashboard() {
                             disabled={actionLoadingId === trade.id}
                             className="rounded bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                           >
-                            {actionLoadingId === trade.id ? 'Submitting...' : 'Submit for Authentication'}
+                            {actionLoadingId === trade.id
+                              ? 'Submitting...'
+                              : 'Submit for Authentication'}
                           </button>
                         )}
 
@@ -282,7 +291,9 @@ export function SellerDashboard() {
                             </button>
                             {trade.shipmentSlaDeadline && (
                               <p className="font-mono text-[11px]">
-                                <SlaCountdown deadline={trade.shipmentSlaDeadline} />
+                                <SlaCountdown
+                                  deadline={trade.shipmentSlaDeadline}
+                                />
                               </p>
                             )}
                           </div>
@@ -290,7 +301,9 @@ export function SellerDashboard() {
 
                         {isShipped && (
                           <div className="text-xs">
-                            <span className="font-medium text-slate-700">Tracking: </span>
+                            <span className="font-medium text-slate-700">
+                              Tracking:{' '}
+                            </span>
                             <span className="font-mono font-semibold text-purple-700">
                               {trade.trackingNumber ?? 'N/A'}
                             </span>
@@ -308,7 +321,9 @@ export function SellerDashboard() {
 
                         {isDisputed && (
                           <div className="text-xs text-red-700">
-                            <span className="font-semibold">Dispute raised</span>
+                            <span className="font-semibold">
+                              Dispute raised
+                            </span>
                             {trade.disputeReason && (
                               <span className="block text-slate-600">
                                 “{trade.disputeReason}”
@@ -322,8 +337,11 @@ export function SellerDashboard() {
 
                         {isAuthFailed && (
                           <div className="text-xs text-red-600">
-                            <span className="font-semibold">Verdict FAIL: </span>
-                            {trade.authReport?.notes ?? 'Verification standard not met.'}
+                            <span className="font-semibold">
+                              Verdict FAIL:{' '}
+                            </span>
+                            {trade.authReport?.notes ??
+                              'Verification standard not met.'}
                           </div>
                         )}
 
@@ -354,9 +372,12 @@ export function SellerDashboard() {
       {shippingTradeId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900">Mark Trade as Shipped</h3>
+            <h3 className="text-lg font-bold text-slate-900">
+              Mark Trade as Shipped
+            </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Enter the carrier tracking number to notify the buyer and update the shipment SLA.
+              Enter the carrier tracking number to notify the buyer and update
+              the shipment SLA.
             </p>
 
             <form onSubmit={handleMarkShipped} className="mt-4 space-y-4">

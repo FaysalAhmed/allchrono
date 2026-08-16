@@ -7,11 +7,11 @@ services:
       POSTGRES_PASSWORD: allchrono
       POSTGRES_DB: allchrono
     ports:
-      - "${HOST_PORT_DB:-5432}:5432"
+      - '${HOST_PORT_DB:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U allchrono"]
+      test: ['CMD-SHELL', 'pg_isready -U allchrono']
       interval: 5s
       timeout: 5s
       retries: 5
@@ -22,7 +22,7 @@ services:
       dockerfile: Dockerfile
     restart: always
     ports:
-      - "${HOST_PORT_BACKEND:-3001}:3001"
+      - '${HOST_PORT_BACKEND:-3001}:3001'
     environment:
       DATABASE_URL: postgresql://allchrono:allchrono@postgres:5432/allchrono
       DATABASE_HOST: postgres
@@ -52,7 +52,7 @@ services:
         NEXT_PUBLIC_API_URL: http://localhost:${HOST_PORT_BACKEND:-3001}
     restart: always
     ports:
-      - "${HOST_PORT_FRONTEND:-3000}:3000"
+      - '${HOST_PORT_FRONTEND:-3000}:3000'
     environment:
       # Server-side RSC fetches reach the backend via the compose network.
       API_URL: http://backend:3001

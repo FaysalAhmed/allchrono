@@ -35,7 +35,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       roles: user.roles as string[],
-      kycStatus: (user as any).kycStatus ?? KycStatus.PENDING,
+      kycStatus: user.kycStatus as KycStatus,
     };
 
     return {
@@ -69,7 +69,7 @@ export class AuthService {
       firstName: user.firstName,
       lastName: user.lastName,
       roles: user.roles,
-      kycStatus: (user as any).kycStatus ?? KycStatus.PENDING,
+      kycStatus: user.kycStatus ?? KycStatus.PENDING,
       createdAt: user.createdAt,
     };
   }

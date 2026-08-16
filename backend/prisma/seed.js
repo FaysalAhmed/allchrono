@@ -360,7 +360,9 @@ async function main() {
       const existingByEventId = new Map(
         existingEntries.map((entry) => [entry.eventId, entry]),
       );
-      const prevHashes = new Set(existingEntries.map((entry) => entry.prevHash));
+      const prevHashes = new Set(
+        existingEntries.map((entry) => entry.prevHash),
+      );
       const tail = existingEntries.find(
         (entry) => !prevHashes.has(entry.thisHash),
       );
@@ -381,7 +383,13 @@ async function main() {
         };
         const thisHash = sha256(canonicalJson(content));
         await tx.ledgerEntry.create({
-          data: { ...content, eventId, prevHash, thisHash, passportId: passport.id },
+          data: {
+            ...content,
+            eventId,
+            prevHash,
+            thisHash,
+            passportId: passport.id,
+          },
         });
         prevHash = thisHash;
       }

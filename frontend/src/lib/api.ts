@@ -164,10 +164,10 @@ export class ApiError extends Error {
 // (http://localhost:3001 via the host-published port).
 const API_URL =
   typeof window === 'undefined'
-    ? process.env.API_URL ??
+    ? (process.env.API_URL ??
       process.env.NEXT_PUBLIC_API_URL ??
-      'http://localhost:3001'
-    : process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+      'http://localhost:3001')
+    : (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001');
 
 const TOKEN_KEY = 'allchrono.token';
 
@@ -257,7 +257,10 @@ export function storeIdempotencyKey(tradeId: string, key: string): void {
 }
 
 export function newIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
     return crypto.randomUUID();
   }
   return `key-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -349,7 +352,7 @@ export const api = {
     return request<SellerTradeProjection[] | { data: SellerTradeProjection[] }>(
       '/trades',
       { token },
-    ).then((res) => (Array.isArray(res) ? res : res?.data ?? []));
+    ).then((res) => (Array.isArray(res) ? res : (res?.data ?? [])));
   },
 
   getTrade(id: string, token?: string): Promise<Trade> {
@@ -404,10 +407,9 @@ export const api = {
   },
 
   release(tradeId: string): Promise<Trade> {
-    return request<Trade>(
-      `/trades/${encodeURIComponent(tradeId)}/release`,
-      { method: 'POST' },
-    );
+    return request<Trade>(`/trades/${encodeURIComponent(tradeId)}/release`, {
+      method: 'POST',
+    });
   },
 
   refundPreShip(tradeId: string): Promise<Trade> {
@@ -432,13 +434,10 @@ export const api = {
   },
 
   dispute(tradeId: string, reason: string): Promise<Trade> {
-    return request<Trade>(
-      `/trades/${encodeURIComponent(tradeId)}/dispute`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ reason }),
-      },
-    );
+    return request<Trade>(`/trades/${encodeURIComponent(tradeId)}/dispute`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
   },
 
   recordAuthVerdict(
@@ -458,7 +457,8 @@ export const api = {
       typeof verdictOrPayload === 'string'
         ? { verdict: verdictOrPayload, notes: notesOrToken }
         : verdictOrPayload;
-    const token = typeof verdictOrPayload === 'string' ? undefined : notesOrToken;
+    const token =
+      typeof verdictOrPayload === 'string' ? undefined : notesOrToken;
     return request<Trade>(
       `/trades/${encodeURIComponent(tradeId)}/authentication-verdict`,
       {

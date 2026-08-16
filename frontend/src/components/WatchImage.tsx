@@ -33,7 +33,9 @@ export default function WatchImage({
     );
   };
 
-  const initialSrc = isMockUrl(src) ? '/images/placeholder-watch.svg' : src!.trim();
+  const initialSrc = isMockUrl(src)
+    ? '/images/placeholder-watch.svg'
+    : src!.trim();
   const [imgSrc, setImgSrc] = useState<string>(initialSrc);
 
   useEffect(() => {

@@ -42,6 +42,9 @@ logs/
 # Test coverage
 coverage/
 
+# TypeScript build info
+*.tsbuildinfo
+
 # Misc
 *.swp
 *.swo

@@ -9,9 +9,7 @@ export const metadata: Metadata = {
 
 const ADMIN_ROLES = ['ADMIN'];
 
-const CONSOLE_LINKS = [
-  { href: '/admin', label: 'Dashboard' },
-];
+const CONSOLE_LINKS = [{ href: '/admin', label: 'Dashboard' }];
 
 export default function AdminLayout({
   children,

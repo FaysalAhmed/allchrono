@@ -467,9 +467,9 @@ describe('TradingService', () => {
         expect.objectContaining({ where: undefined }),
       );
       expect(result.data).toHaveLength(2);
-      expect(
-        (result.data[0] as Record<string, unknown>).projection,
-      ).toBe('ADMIN');
+      expect((result.data[0] as Record<string, unknown>).projection).toBe(
+        'ADMIN',
+      );
     });
 
     it('lets an admin read any trade with the ADMIN projection', async () => {
@@ -482,10 +482,10 @@ describe('TradingService', () => {
         }),
       );
 
-      const result = (await service.getById(
-        'trade-1',
-        adminUser,
-      )) as Record<string, unknown>;
+      const result = (await service.getById('trade-1', adminUser)) as Record<
+        string,
+        unknown
+      >;
 
       expect(result.projection).toBe('ADMIN');
       expect(result.netPayout).toBe(9300);

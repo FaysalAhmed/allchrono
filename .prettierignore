@@ -1,0 +1,13 @@
+# Generated / build output — never formatted
+node_modules
+.next
+dist
+coverage
+*.tsbuildinfo
+
+# Lockfiles are machine-managed
+package-lock.json
+
+# Prose (docs are authored as prose, not auto-formatted)
+docs
+*.md

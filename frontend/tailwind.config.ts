@@ -13,13 +13,13 @@ const config: Config = {
           700: '#022018',
           'emerald-deep': '#042f24',
           'emerald-mid': '#0a4234',
-          'gold': '#c5a059',
+          gold: '#c5a059',
           'gold-muted': '#b8934c',
-          'canvas': '#fdfdfc',
-          'paper': '#f7f7f4',
-          'ivory': '#fafaf7',
-          'ink': '#14171a',
-          'stone': '#5c646d',
+          canvas: '#fdfdfc',
+          paper: '#f7f7f4',
+          ivory: '#fafaf7',
+          ink: '#14171a',
+          stone: '#5c646d',
         },
         chrono: {
           green: {
@@ -54,8 +54,10 @@ const config: Config = {
         mono: ['JetBrains Mono', 'Menlo', 'monospace'],
       },
       boxShadow: {
-        'chrono-card': '0 4px 20px -2px rgba(4, 47, 36, 0.06), 0 2px 6px -1px rgba(4, 47, 36, 0.03)',
-        'chrono-elevated': '0 12px 32px -4px rgba(4, 47, 36, 0.12), 0 4px 12px -2px rgba(4, 47, 36, 0.06)',
+        'chrono-card':
+          '0 4px 20px -2px rgba(4, 47, 36, 0.06), 0 2px 6px -1px rgba(4, 47, 36, 0.03)',
+        'chrono-elevated':
+          '0 12px 32px -4px rgba(4, 47, 36, 0.12), 0 4px 12px -2px rgba(4, 47, 36, 0.06)',
       },
     },
   },

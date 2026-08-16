@@ -88,9 +88,9 @@ export class TradingService {
       throw new UnauthorizedException('Authentication required');
     }
 
-    const isAuthenticatorOrAdmin = user.roles?.some((role) =>
-      ['AUTHENTICATOR', 'ADMIN'].includes(role),
-    ) ?? false;
+    const isAuthenticatorOrAdmin =
+      user.roles?.some((role) => ['AUTHENTICATOR', 'ADMIN'].includes(role)) ??
+      false;
     const asAdmin = this.isAdmin(user);
 
     const trades = await this.prisma.trade.findMany({
@@ -111,11 +111,7 @@ export class TradingService {
   async getById(tradeId: string, user: AuthenticatedUser) {
     const trade = await this.tradeApp.getTrade(tradeId);
     this.assertParticipant(trade, user);
-    return formatTradeProjection(
-      trade,
-      this.userId(user),
-      this.isAdmin(user),
-    );
+    return formatTradeProjection(trade, this.userId(user), this.isAdmin(user));
   }
 
   async submitForAuth(tradeId: string, user: AuthenticatedUser) {

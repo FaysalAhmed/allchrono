@@ -73,7 +73,9 @@ export function formatTradeProjection(
       commission: Number(trade.commission),
       netPayout: Number(trade.netPayout),
       buyerFundedAmount:
-        trade.buyerFundedAmount != null ? Number(trade.buyerFundedAmount) : null,
+        trade.buyerFundedAmount != null
+          ? Number(trade.buyerFundedAmount)
+          : null,
       shipmentSlaDeadline: trade.shipmentSlaDeadline,
       disputeDeadline: trade.disputeDeadline,
     };

@@ -35,9 +35,10 @@ export default async function CataloguePage({
     api.getWatchBrands().catch(() => []),
   ]);
 
-  const popularBrands = availableBrands.length > 0
-    ? availableBrands
-    : ['Rolex', 'Patek Philippe', 'Audemars Piguet', 'Omega', 'Tudor'];
+  const popularBrands =
+    availableBrands.length > 0
+      ? availableBrands
+      : ['Rolex', 'Patek Philippe', 'Audemars Piguet', 'Omega', 'Tudor'];
 
   // Client-side search filtering fallback if q is specified
   const data = searchQuery
@@ -45,7 +46,7 @@ export default async function CataloguePage({
         (w) =>
           w.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
           w.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          w.referenceNumber.toLowerCase().includes(searchQuery.toLowerCase())
+          w.referenceNumber.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : rawData;
 
@@ -83,8 +84,9 @@ export default async function CataloguePage({
 
           <div className="font-body text-brand-ivory/85 max-w-[620px] mx-auto mt-6 text-base leading-[1.6] sm:text-lg">
             <p>
-              Every transaction is built on a single execution layer that includes international escrow, 
-              watchmaker-led authentication, and insured cross-border logistics.
+              Every transaction is built on a single execution layer that
+              includes international escrow, watchmaker-led authentication, and
+              insured cross-border logistics.
             </p>
           </div>
 
@@ -111,23 +113,38 @@ export default async function CataloguePage({
           {/* Execution Layer Key Metrics Bar */}
           <div className="mt-12 grid grid-cols-2 sm:grid-cols-3 gap-6 border-t border-emerald-900/60 pt-8 max-w-3xl mx-auto text-left">
             <div className="flex items-center gap-3">
-              <div className="text-brand-gold text-3xl font-normal font-display">100%</div>
-              <div className="text-xs text-brand-ivory/80 leading-tight font-sans">Watchmaker Authenticated Passports</div>
+              <div className="text-brand-gold text-3xl font-normal font-display">
+                100%
+              </div>
+              <div className="text-xs text-brand-ivory/80 leading-tight font-sans">
+                Watchmaker Authenticated Passports
+              </div>
             </div>
             <div className="flex items-center gap-3">
-              <div className="text-brand-gold text-3xl font-normal font-display">7%</div>
-              <div className="text-xs text-brand-ivory/80 leading-tight font-sans font-mono">Fixed Platform Commission</div>
+              <div className="text-brand-gold text-3xl font-normal font-display">
+                7%
+              </div>
+              <div className="text-xs text-brand-ivory/80 leading-tight font-sans font-mono">
+                Fixed Platform Commission
+              </div>
             </div>
             <div className="col-span-2 sm:col-span-1 flex items-center gap-3">
-              <div className="text-brand-gold text-3xl font-normal font-display">Escrow</div>
-              <div className="text-xs text-brand-ivory/80 leading-tight font-sans">Automated Carrier SLA Protection</div>
+              <div className="text-brand-gold text-3xl font-normal font-display">
+                Escrow
+              </div>
+              <div className="text-xs text-brand-ivory/80 leading-tight font-sans">
+                Automated Carrier SLA Protection
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Main Catalogue Container with id="catalogue" */}
-      <div id="catalogue" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 scroll-mt-24">
+      <div
+        id="catalogue"
+        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 scroll-mt-24"
+      >
         {/* Filter Controls Bar */}
         <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#EAEAEA] pb-5">
           <div>
@@ -135,10 +152,13 @@ export default async function CataloguePage({
               EXECUTION LAYER CATALOGUE
             </span>
             <h2 className="text-3xl font-normal font-display text-brand-emerald-deep">
-              {searchQuery ? `Search results for "${searchQuery}"` : 'Available Timepieces'}
+              {searchQuery
+                ? `Search results for "${searchQuery}"`
+                : 'Available Timepieces'}
             </h2>
             <p className="text-xs text-slate-500 mt-1 font-sans">
-              Showing {data.length} of {meta.total} verified luxury watch listings
+              Showing {data.length} of {meta.total} verified luxury watch
+              listings
             </p>
           </div>
 
@@ -147,7 +167,9 @@ export default async function CataloguePage({
             <Link
               href={statusHref(undefined)}
               className={`rounded px-3 py-1.5 transition-all ${
-                !status ? 'bg-brand-emerald-deep text-brand-ivory shadow-sm font-semibold' : 'text-brand-ink hover:text-brand-emerald-deep'
+                !status
+                  ? 'bg-brand-emerald-deep text-brand-ivory shadow-sm font-semibold'
+                  : 'text-brand-ink hover:text-brand-emerald-deep'
               }`}
             >
               All Listings
@@ -165,7 +187,9 @@ export default async function CataloguePage({
             <Link
               href={statusHref('IN_TRADE')}
               className={`rounded px-3 py-1.5 transition-all ${
-                status === 'IN_TRADE' ? 'bg-amber-700 text-white shadow-sm font-semibold' : 'text-brand-ink hover:text-brand-emerald-deep'
+                status === 'IN_TRADE'
+                  ? 'bg-amber-700 text-white shadow-sm font-semibold'
+                  : 'text-brand-ink hover:text-brand-emerald-deep'
               }`}
             >
               In Trade
@@ -173,7 +197,9 @@ export default async function CataloguePage({
             <Link
               href={statusHref('SOLD')}
               className={`rounded px-3 py-1.5 transition-all ${
-                status === 'SOLD' ? 'bg-slate-800 text-white shadow-sm font-semibold' : 'text-brand-ink hover:text-brand-emerald-deep'
+                status === 'SOLD'
+                  ? 'bg-slate-800 text-white shadow-sm font-semibold'
+                  : 'text-brand-ink hover:text-brand-emerald-deep'
               }`}
             >
               Sold
@@ -184,10 +210,22 @@ export default async function CataloguePage({
         {/* Watch Grid */}
         {data.length === 0 ? (
           <div className="rounded border border-dashed border-[#EAEAEA] bg-white py-16 text-center shadow-sm">
-            <svg className="mx-auto h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            <svg
+              className="mx-auto h-12 w-12 text-slate-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
             </svg>
-            <h3 className="mt-4 text-base font-normal font-display text-brand-emerald-deep">No timepieces found</h3>
+            <h3 className="mt-4 text-base font-normal font-display text-brand-emerald-deep">
+              No timepieces found
+            </h3>
             <p className="mt-1 text-sm text-slate-500 font-sans">
               Try adjusting your search query or status filters.
             </p>
@@ -217,16 +255,32 @@ export default async function CataloguePage({
                 : 'cursor-not-allowed opacity-40 text-slate-300'
             }`}
           >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <svg
+              className="h-4 w-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 19l-7-7 7-7"
+              />
             </svg>
             Previous
           </Link>
-          
+
           <span className="text-slate-600 font-medium text-xs sm:text-sm font-mono">
-            Page <strong className="text-brand-emerald-deep font-bold">{meta.page}</strong> of{' '}
-            <strong className="text-brand-emerald-deep font-bold">{meta.totalPages}</strong> ·{' '}
-            <span className="text-slate-500">{meta.total} watches</span>
+            Page{' '}
+            <strong className="text-brand-emerald-deep font-bold">
+              {meta.page}
+            </strong>{' '}
+            of{' '}
+            <strong className="text-brand-emerald-deep font-bold">
+              {meta.totalPages}
+            </strong>{' '}
+            · <span className="text-slate-500">{meta.total} watches</span>
           </span>
 
           <Link
@@ -239,8 +293,18 @@ export default async function CataloguePage({
             }`}
           >
             Next
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            <svg
+              className="h-4 w-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 5l7 7-7 7"
+              />
             </svg>
           </Link>
         </nav>

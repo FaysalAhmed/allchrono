@@ -25,9 +25,7 @@ export function SlaCountdown({ deadline }: { deadline: string }) {
   return (
     <span
       className={
-        overdue
-          ? 'font-semibold text-red-600'
-          : 'font-medium text-amber-600'
+        overdue ? 'font-semibold text-red-600' : 'font-medium text-amber-600'
       }
       title={`Shipment SLA deadline: ${new Date(deadline).toLocaleString()}`}
     >

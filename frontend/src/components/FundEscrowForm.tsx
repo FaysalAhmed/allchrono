@@ -44,7 +44,11 @@ export default function FundEscrowForm({
       }
 
       try {
-        const trade = await api.fundEscrow(tradeId, numericAmount, idempotencyKey);
+        const trade = await api.fundEscrow(
+          tradeId,
+          numericAmount,
+          idempotencyKey,
+        );
         onFunded(trade);
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
