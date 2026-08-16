@@ -83,10 +83,15 @@ export class WatchesService {
       distinct: ['brand'],
     });
 
-    return records
-      .map((r) => r.brand?.trim())
-      .filter((b): b is string => Boolean(b))
-      .sort((a, b) => a.localeCompare(b));
+    const unique = Array.from(
+      new Set(
+        records
+          .map((r) => r.brand?.trim())
+          .filter((b): b is string => Boolean(b)),
+      ),
+    );
+
+    return unique.sort((a, b) => a.localeCompare(b));
   }
 
   async list(query: ListWatchesQueryDto) {
