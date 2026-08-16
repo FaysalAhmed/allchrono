@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AuthStatus } from './AuthStatus';
-import AdminNavLink from './AdminNavLink';
+import NavDropdown from './NavDropdown';
 import { getAuthUser, onAuthChange, AuthUser } from '@/lib/api';
 
 export default function Header() {
@@ -21,6 +21,14 @@ export default function Header() {
   const roles = user?.roles ?? [];
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
   const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
+  const isAdmin = roles.includes('ADMIN');
+
+  const dropdownItems = [
+    { href: '/purchases', label: 'My Purchases', show: true },
+    { href: '/seller', label: 'Seller Console', show: !user || isSeller },
+    { href: '/authenticator', label: 'Authenticator Console', show: !user || isAuthenticator },
+    { href: '/admin', label: 'Admin Console', show: isAdmin },
+  ].filter((item) => item.show);
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -28,36 +36,30 @@ export default function Header() {
         <Link href="/" className="text-lg font-semibold text-brand-600">
           AllChrono
         </Link>
-        <nav className="flex items-center gap-6 text-sm">
+        <nav className="flex items-center gap-4 text-sm">
           <Link
             href="/"
             className="text-slate-600 transition-colors hover:text-brand-600"
           >
             Catalogue
           </Link>
-          <Link
-            href="/purchases"
-            className="text-slate-600 transition-colors hover:text-brand-600"
-          >
-            My Purchases
-          </Link>
-          {(!user || isSeller) && (
-            <Link
-              href="/seller"
-              className="text-slate-600 transition-colors hover:text-brand-600"
-            >
-              Seller Console
-            </Link>
-          )}
-          {(!user || isAuthenticator) && (
-            <Link
-              href="/authenticator"
-              className="text-slate-600 transition-colors hover:text-brand-600"
-            >
-              Authenticator Console
-            </Link>
-          )}
-          <AdminNavLink />
+          <NavDropdown label="Menu">
+            {(close) => (
+              <>
+                {dropdownItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    role="menuitem"
+                    onClick={close}
+                    className="block px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-brand-600"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </>
+            )}
+          </NavDropdown>
           <AuthStatus />
         </nav>
       </div>
