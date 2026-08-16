@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, getAuthUser, SellerTradeProjection, Watch } from '@/lib/api';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 import { SellerAuthBanner } from '@/components/SellerAuthBanner';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
@@ -99,7 +100,7 @@ export function SellerDashboard() {
     : watches;
 
   return (
-    <div className="space-y-8">
+    <div className={`space-y-8 ${PAGE_CONTAINER_CLASS}`}>
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Seller Console</h1>

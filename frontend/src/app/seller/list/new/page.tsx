@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, CreateWatchDto } from '@/lib/api';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 
 export default function CreateListingPage() {
   const router = useRouter();
@@ -93,7 +94,7 @@ export default function CreateListingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className={PAGE_CONTAINER_CLASS}>
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Create Watch Listing</h1>

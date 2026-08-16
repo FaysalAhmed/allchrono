@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api, PassportResponse, SellerTradeProjection } from '@/lib/api';
 import { SlaCountdown } from '@/components/SlaCountdown';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 
 export default function SellerTradeDetailPage({
   params,
@@ -77,20 +78,24 @@ export default function SellerTradeDetailPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl p-8 text-center text-sm text-slate-500">
-        Loading trade projection details...
+      <div className={PAGE_CONTAINER_CLASS}>
+        <div className="mx-auto max-w-4xl p-8 text-center text-sm text-slate-500">
+          Loading trade projection details...
+        </div>
       </div>
     );
   }
 
   if (error || !trade) {
     return (
-      <div className="mx-auto max-w-4xl rounded-lg bg-red-50 p-6 border border-red-200 text-red-700 text-sm">
-        <p className="font-bold">Error loading trade</p>
-        <p className="mt-1">{error ?? 'Trade not found'}</p>
-        <Link href="/seller" className="mt-4 inline-block font-medium text-brand-600 hover:underline">
-          &larr; Return to Seller Console
-        </Link>
+      <div className={PAGE_CONTAINER_CLASS}>
+        <div className="mx-auto max-w-4xl rounded-lg bg-red-50 p-6 border border-red-200 text-red-700 text-sm">
+          <p className="font-bold">Error loading trade</p>
+          <p className="mt-1">{error ?? 'Trade not found'}</p>
+          <Link href="/seller" className="mt-4 inline-block font-medium text-brand-600 hover:underline">
+            &larr; Return to Seller Console
+          </Link>
+        </div>
       </div>
     );
   }
@@ -105,7 +110,7 @@ export default function SellerTradeDetailPage({
   const isAuthFailed = trade.state === 'AUTH_FAILED';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className={`space-y-8 ${PAGE_CONTAINER_CLASS}`}>
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-5">
         <div>

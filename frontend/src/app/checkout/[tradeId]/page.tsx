@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import type { Trade } from '@/lib/api';
 import FundEscrowForm from '@/components/FundEscrowForm';
 import PostPurchaseView from '@/components/PostPurchaseView';
+import { PAGE_CONTAINER_CLASS } from '@/lib/layout';
 
 export default function CheckoutPage({
   params,
@@ -40,22 +41,26 @@ export default function CheckoutPage({
 
   if (error) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-red-600">
-        {error}
+      <div className={PAGE_CONTAINER_CLASS}>
+        <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-red-600">
+          {error}
+        </div>
       </div>
     );
   }
 
   if (!trade) {
     return (
-      <p className="py-8 text-sm text-slate-500" aria-busy="true">
-        Loading trade…
-      </p>
+      <div className={PAGE_CONTAINER_CLASS}>
+        <p className="py-8 text-sm text-slate-500" aria-busy="true">
+          Loading trade…
+        </p>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-start gap-6">
+    <div className={`flex flex-col items-start gap-6 ${PAGE_CONTAINER_CLASS}`}>
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">
           Checkout · {trade.watch.brand} {trade.watch.model}
