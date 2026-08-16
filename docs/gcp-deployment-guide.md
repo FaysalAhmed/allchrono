@@ -12,9 +12,9 @@ To remain within GCP's Free Tier limits:
   - `min-instances: 0` (Scales to zero when idle so you pay **$0** when no traffic is being served).
   - `max-instances: 2` (Prevents runaway costs during unexpected traffic spikes).
   - `memory: 512Mi` / `cpu: 1` (Remains well within monthly 180,000 vCPU-seconds and 360,000 GiB-seconds free quota).
-- **PostgreSQL Database**:
-  - **Option A (100% Free)**: Use [Neon.tech](https://neon.tech) or [Supabase](https://supabase.com) serverless PostgreSQL free tier.
-  - **Option B ($7–$10/mo)**: GCP Cloud SQL `db-f1-micro` instance.
+- **PostgreSQL Database (Option A - Primary Standard)**:
+  - **100% Free Serverless PostgreSQL**: Uses [Neon.tech](https://neon.tech) or [Supabase](https://supabase.com) free tier ($0/mo for 0.5 GB storage + auto-suspend compute).
+  - Credentials stored securely in GCP Secret Manager (`DATABASE_URL`) and mounted directly to Cloud Run.
 - **Container Registry**: Artifact Registry (`us-central1` or `us-east1`) with 5 GB free monthly storage.
 
 ---

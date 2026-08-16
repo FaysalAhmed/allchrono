@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AllChrono GCP Free Tier & Staging Provisioning Script
+# AllChrono GCP Free Tier & Staging Provisioning Script (Option A: 100% Free DB)
 # ==============================================================================
-# This script provisions GCP infrastructure (Cloud Run, Artifact Registry,
-# Secret Manager) optimized for the GCP Free Tier ($0 - $15/month).
+# Provisions GCP Cloud Run, Artifact Registry, and Secret Manager using
+# 100% Free Tier Serverless PostgreSQL (Neon.tech / Supabase).
 # ==============================================================================
 
 set -euo pipefail
@@ -14,8 +14,8 @@ REPOSITORY_NAME="allchrono-repo"
 BACKEND_SERVICE_NAME="allchrono-backend-staging"
 FRONTEND_SERVICE_NAME="allchrono-frontend-staging"
 
-echo "🚀 AllChrono GCP Staging Provisioning Script"
-echo "--------------------------------------------------------"
+echo "🚀 AllChrono GCP Free Tier Staging Provisioning (Option A: Serverless Postgres)"
+echo "-------------------------------------------------------------------------------"
 
 # 1. Verify gcloud CLI is installed
 if ! command -v gcloud &> /dev/null; then
@@ -32,12 +32,24 @@ if [ -z "$PROJECT_ID" ]; then
   exit 1
 fi
 
+# 3. Check for Free PostgreSQL DATABASE_URL
+if [ -z "${DATABASE_URL:-}" ]; then
+  echo "🔑 Option A (100% Free Database): Please enter your Neon.tech or Supabase connection string."
+  echo "   (Example: postgresql://allchrono:pass@ep-xxx.us-east-1.aws.neon.tech/allchrono?sslmode=require)"
+  read -rp "DATABASE_URL: " DATABASE_URL
+fi
+
+if [ -z "$DATABASE_URL" ]; then
+  echo "❌ Error: DATABASE_URL cannot be empty."
+  exit 1
+fi
+
 echo "📌 Active GCP Project: $PROJECT_ID"
 echo "📌 Target Region:     $REGION"
 echo ""
 
-# 3. Enable Required GCP APIs
-echo "📦 Step 1/6: Enabling required GCP APIs..."
+# 4. Enable Required GCP APIs
+echo "📦 Step 1/7: Enabling required GCP APIs..."
 gcloud services enable \
   run.googleapis.com \
   artifactregistry.googleapis.com \
@@ -45,8 +57,8 @@ gcloud services enable \
   cloudbuild.googleapis.com \
   --project="$PROJECT_ID"
 
-# 4. Create Artifact Registry Repository (if not exists)
-echo "📦 Step 2/6: Ensuring Artifact Registry repository exists..."
+# 5. Create Artifact Registry Repository (if not exists)
+echo "📦 Step 2/7: Ensuring Artifact Registry repository exists..."
 if ! gcloud artifacts repositories describe "$REPOSITORY_NAME" --location="$REGION" --project="$PROJECT_ID" &>/dev/null; then
   gcloud artifacts repositories create "$REPOSITORY_NAME" \
     --repository-format=docker \
@@ -58,23 +70,30 @@ else
   echo "ℹ️ Artifact Registry repository '$REPOSITORY_NAME' already exists."
 fi
 
-# 5. Configure Authentication for Docker / Cloud Build
-echo "🔐 Step 3/6: Configuring Docker authentication for Artifact Registry..."
+# 6. Store DATABASE_URL in GCP Secret Manager
+echo "🔐 Step 3/7: Storing DATABASE_URL securely in Secret Manager..."
+if ! gcloud secrets describe DATABASE_URL --project="$PROJECT_ID" &>/dev/null; then
+  gcloud secrets create DATABASE_URL --replication-policy="automatic" --project="$PROJECT_ID"
+fi
+echo -n "$DATABASE_URL" | gcloud secrets versions add DATABASE_URL --data-file=- --project="$PROJECT_ID"
+
+# 7. Configure Authentication for Docker / Cloud Build
+echo "🔐 Step 4/7: Configuring Docker authentication for Artifact Registry..."
 gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
 IMAGE_BACKEND="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY_NAME}/backend:staging"
 IMAGE_FRONTEND="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY_NAME}/frontend:staging"
 
-# 6. Build and Push Backend Container Image
-echo "🔨 Step 4/6: Building and pushing Backend container image..."
+# 8. Build and Push Backend Container Image
+echo "🔨 Step 5/7: Building and pushing Backend container image..."
 gcloud builds submit --tag "$IMAGE_BACKEND" ./backend --project="$PROJECT_ID"
 
-# 7. Build and Push Frontend Container Image
-echo "🔨 Step 5/6: Building and pushing Frontend container image..."
+# 9. Build and Push Frontend Container Image
+echo "🔨 Step 6/7: Building and pushing Frontend container image..."
 gcloud builds submit --tag "$IMAGE_FRONTEND" ./frontend --project="$PROJECT_ID"
 
-# 8. Deploy Services to Cloud Run (Configured for Free Tier Limits)
-echo "🚀 Step 6/6: Deploying Backend & Frontend to Cloud Run (Free Tier Limits)..."
+# 10. Deploy Services to Cloud Run (Free Tier Limits)
+echo "🚀 Step 7/7: Deploying Backend & Frontend to Cloud Run (Free Tier Limits)..."
 
 # Deploy Backend
 gcloud run deploy "$BACKEND_SERVICE_NAME" \
@@ -88,6 +107,7 @@ gcloud run deploy "$BACKEND_SERVICE_NAME" \
   --max-instances=2 \
   --port=3001 \
   --set-env-vars="NODE_ENV=production,PORT=3001" \
+  --set-secrets="DATABASE_URL=DATABASE_URL:latest" \
   --project="$PROJECT_ID"
 
 BACKEND_URL="$(gcloud run services describe "$BACKEND_SERVICE_NAME" --region="$REGION" --project="$PROJECT_ID" --format='value(status.url)')"
@@ -110,8 +130,9 @@ gcloud run deploy "$FRONTEND_SERVICE_NAME" \
 FRONTEND_URL="$(gcloud run services describe "$FRONTEND_SERVICE_NAME" --region="$REGION" --project="$PROJECT_ID" --format='value(status.url)')"
 
 echo ""
-echo "🎉 Provisioning Complete!"
-echo "--------------------------------------------------------"
+echo "🎉 Provisioning Complete! (Option A: 100% Free Tier Enabled)"
+echo "-------------------------------------------------------------------------------"
 echo "🌐 Frontend URL: $FRONTEND_URL"
 echo "⚡ Backend API:  $BACKEND_URL"
-echo "--------------------------------------------------------"
+echo "🗄️ Database:     Option A (Serverless PostgreSQL via Secret Manager)"
+echo "-------------------------------------------------------------------------------"
