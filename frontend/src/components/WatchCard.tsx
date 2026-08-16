@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Watch } from '@/lib/api';
+import WatchImage from '@/components/WatchImage';
 
 export function formatPrice(value: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -23,16 +24,11 @@ export default function WatchCard({ watch }: { watch: Watch }) {
       className="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-shadow hover:shadow-md"
     >
       <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-slate-400">
-        {watch.photos[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={watch.photos[0]}
-            alt={`${watch.brand} ${watch.model}`}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <span className="text-sm">No photo</span>
-        )}
+        <WatchImage
+          src={watch.photos[0] ?? ''}
+          alt={`${watch.brand} ${watch.model}`}
+          className="h-full w-full object-cover"
+        />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-4">
         <p className="text-xs uppercase tracking-wide text-slate-500">

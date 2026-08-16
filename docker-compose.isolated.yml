@@ -1,0 +1,81 @@
+# Standalone isolated compose file for scratch / verification runs.
+#
+# Use this INSTEAD of docker-compose.yml when you need a throwaway stack that
+# must not collide with the default `allchrono` project or its published ports
+# (postgres 5432, backend 3001, frontend 3000).
+#
+# Every container publishes its own distinct free host port, driven by env
+# vars, and the frontend is wired to the isolated backend's host port so
+# browser-side fetches work end to end.
+#
+# Usage (see AGENTS.md → "Isolated Docker Compose Runs"):
+#   docker compose -p <project-name> -f docker-compose.isolated.yml up --build -d
+#   docker compose -p <project-name> -f docker-compose.isolated.yml exec backend npm run seed
+#   # ... verify ...
+#   docker compose -p <project-name> -f docker-compose.isolated.yml down -v
+#
+# `down -v` also removes the named postgres volume, leaving nothing behind.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: allchrono
+      POSTGRES_PASSWORD: allchrono
+      POSTGRES_DB: allchrono
+    ports:
+      - "${POSTGRES_HOST_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U allchrono"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "${BACKEND_HOST_PORT:-3101}:3001"
+    environment:
+      DATABASE_URL: postgresql://allchrono:allchrono@postgres:5432/allchrono
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: allchrono
+      DATABASE_PASSWORD: allchrono
+      DATABASE_NAME: allchrono
+      JWT_SECRET: dev-secret-change-in-production
+      PASSPORT_SIGNER_PRIVATE_KEY: |
+        -----BEGIN PRIVATE KEY-----
+        MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggfDAe4a0Hgmjmflm
+        CLYeise7ZuCvVeZzyZ8MkuuY1AGhRANCAAQLnyKjEItfBcec8VdkRzHSGpIJE7+p
+        F6wtr7JIa8uPR9vRtEQ3cCpLeQD6rQsDB/MKSG9jTKhhQ6+yL7FUmDRI
+        -----END PRIVATE KEY-----
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && node dist/main"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      # Public URL baked into the client bundle at build time so the browser
+      # reaches the isolated backend via its host-published port.
+      args:
+        NEXT_PUBLIC_API_URL: "http://localhost:${BACKEND_HOST_PORT:-3101}"
+    restart: always
+    ports:
+      - "${FRONTEND_HOST_PORT:-3300}:3000"
+    environment:
+      # Server-side RSC fetches reach the backend over the compose network.
+      API_URL: http://backend:3001
+      # Browser-side fetches use the isolated host-published port.
+      NEXT_PUBLIC_API_URL: "http://localhost:${BACKEND_HOST_PORT:-3101}"
+
+volumes:
+  postgres_data:

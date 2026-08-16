@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
+import WatchImage from '@/components/WatchImage';
 import { api } from '@/lib/api';
 import type { LedgerEntry } from '@/lib/api';
 
@@ -55,16 +56,11 @@ export default async function WatchDetailPage({
     <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
       <section>
         <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
-          {watch.photos[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={watch.photos[0]}
-              alt={`${watch.brand} ${watch.model}`}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="text-sm text-slate-400">No photo</span>
-          )}
+          <WatchImage
+            src={watch.photos[0] ?? ''}
+            alt={`${watch.brand} ${watch.model}`}
+            className="h-full w-full object-cover"
+          />
         </div>
       </section>
 

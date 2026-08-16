@@ -40,6 +40,7 @@ git checkout master && git merge --no-ff hotfix/1.0.1 && git push            # f
 - `frontend/` — Next.js 14+ App Router
 - `docs/` — ADRs, SAD, SRS, API spec, walkthrough
 - `docker-compose.yml` — single-command infra (Postgres + backend + frontend)
+- `docker-compose.isolated.yml` — override for scratch/verification runs on separate free ports
 
 ## Quick Commands
 ```bash
@@ -49,6 +50,38 @@ docker compose exec backend npm run test   # backend unit tests
 docker compose exec backend npm run test:e2e  # backend e2e tests
 docker compose exec frontend npm test      # frontend tests
 ```
+
+## Isolated Docker Compose Runs (Mandatory for Verification Work)
+Any scratch, smoke-test, or verification run that starts the stack MUST use an
+**isolated project name and distinct free host ports**, and MUST be torn down
+afterwards. Never reuse the default `allchrono` project for throwaway runs and
+never leave those containers behind.
+
+```bash
+# 1. Pick a unique project name and port range (free ports per container).
+#    Defaults: postgres 55432, backend 3101, frontend 3300 (no base-port collisions).
+docker compose -p <project-name> -f docker-compose.isolated.yml up --build -d
+
+# 2. Run anything you need inside that project (seed, tests, curl the API).
+docker compose -p <project-name> -f docker-compose.isolated.yml \
+  exec backend npm run seed
+curl http://localhost:${BACKEND_HOST_PORT:-3101}/watches
+curl http://localhost:${FRONTEND_HOST_PORT:-3300}/
+
+# 3. After completion, delete the containers (and the named volume) — leave nothing running.
+docker compose -p <project-name> -f docker-compose.isolated.yml down -v
+```
+
+Rules:
+- Every run gets `-p <project-name>` (project names must be unique per run).
+- `docker-compose.isolated.yml` is a **standalone** file — do NOT pass
+  `-f docker-compose.yml` together with it (compose concatenates `ports`, so
+  the base ports would collide).
+- Each container publishes a different free host port (override via
+  `POSTGRES_HOST_PORT` / `BACKEND_HOST_PORT` / `FRONTEND_HOST_PORT` if the
+  defaults are taken).
+- After the verification is complete, ALWAYS run `down -v` to delete the
+  containers and the project volume.
 
 ## Env / Secrets
 - `PASSPORT_SIGNER_PRIVATE_KEY` — required for passport signing (static keypair)

@@ -37,4 +37,18 @@ describe('WatchCard', () => {
 
     expect(screen.getByRole('link')).toHaveAttribute('href', '/watches/watch-1');
   });
+
+  it('renders the luxury placeholder when the watch has no photos', () => {
+    render(<WatchCard watch={{ ...watch, photos: [] }} />);
+
+    const image = screen.getByAltText('Rolex Submariner');
+    expect(image).toHaveAttribute('src', '/images/placeholder-watch.svg');
+  });
+
+  it('falls back to the luxury placeholder when the first photo URL is falsy', () => {
+    render(<WatchCard watch={{ ...watch, photos: [''] }} />);
+
+    const image = screen.getByAltText('Rolex Submariner');
+    expect(image).toHaveAttribute('src', '/images/placeholder-watch.svg');
+  });
 });
