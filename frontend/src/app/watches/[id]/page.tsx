@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
@@ -54,13 +55,15 @@ export default async function WatchDetailPage({
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
       <section>
-        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
           {watch.photos[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={watch.photos[0]}
               alt={`${watch.brand} ${watch.model}`}
-              className="h-full w-full object-cover"
+              fill
+              priority
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              className="object-cover"
             />
           ) : (
             <span className="text-sm text-slate-400">No photo</span>

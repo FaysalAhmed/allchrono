@@ -56,8 +56,12 @@ export default async function CataloguePage({
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {data.map((watch) => (
-            <WatchCard key={watch.id} watch={watch} />
+          {data.map((watch, index) => (
+            <WatchCard
+              key={watch.id}
+              watch={watch}
+              priority={index === 0}
+            />
           ))}
         </div>
       )}

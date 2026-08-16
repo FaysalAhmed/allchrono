@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { Watch } from '@/lib/api';
 
 export function formatPrice(value: number): string {
@@ -9,7 +10,13 @@ export function formatPrice(value: number): string {
   }).format(value);
 }
 
-export default function WatchCard({ watch }: { watch: Watch }) {
+export default function WatchCard({
+  watch,
+  priority = false,
+}: {
+  watch: Watch;
+  priority?: boolean;
+}) {
   const statusLabel =
     watch.status === 'AVAILABLE'
       ? 'Available'
@@ -22,13 +29,15 @@ export default function WatchCard({ watch }: { watch: Watch }) {
       href={`/watches/${watch.slug ?? watch.id}`}
       className="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition-shadow hover:shadow-md"
     >
-      <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-slate-400">
+      <div className="relative flex aspect-[4/3] items-center justify-center bg-slate-100 text-slate-400">
         {watch.photos[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={watch.photos[0]}
             alt={`${watch.brand} ${watch.model}`}
-            className="h-full w-full object-cover"
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            priority={priority}
+            className="object-cover"
           />
         ) : (
           <span className="text-sm">No photo</span>
