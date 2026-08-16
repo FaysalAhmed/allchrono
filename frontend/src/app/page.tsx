@@ -35,11 +35,11 @@ export default async function CataloguePage({
     if (targetPage > 1) params.set('page', String(targetPage));
     if (status) params.set('status', status);
     const qs = params.toString();
-    return qs ? `/?${qs}` : '/';
+    return qs ? `/?${qs}#catalogue` : '/#catalogue';
   };
 
   return (
-    <div>
+    <div id="catalogue" className="scroll-mt-24">
       <section className="mb-8">
         <h1 className="text-3xl font-semibold text-slate-900">
           Watch Catalogue
