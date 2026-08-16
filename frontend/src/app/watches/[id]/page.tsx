@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
+import WatchImage from '@/components/WatchImage';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
@@ -71,11 +71,10 @@ export default async function WatchDetailPage({
         {/* Left Column: Photo Gallery & Badges */}
         <section className="space-y-4">
           <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm group">
-            <Image
-              src={watch.photos[0] || '/images/placeholder-watch.svg'}
+            <WatchImage
+              src={watch.photos?.[0]}
               alt={`${watch.brand} ${watch.model}`}
               fill
-              unoptimized={!watch.photos[0] || watch.photos[0].includes('images.allchrono.dev')}
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
