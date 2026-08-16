@@ -27,13 +27,17 @@ docs/
 │   ├── buyer-purchases-dashboard.md    <-- Buyer Purchases Dashboard & Dispute CTAs
 │   ├── frontend-rbac-and-role-routing.md <-- Frontend RBAC & Role-Based Console Guard Architecture
 │   ├── human-readable-watch-urls.md     <-- Watch Slug Generation & Dual URL Routing
+│   ├── catalogue-auto-scroll.md          <-- Catalogue Auto-Scroll & Search UX
+│   ├── watch-detail-chrono24-layout.md   <-- Chrono24-Style Watch Detail Page & Spec Matrix
 │   ├── remove-quick-demo-login.md       <-- Removal of Quick Demo Login UI Guide
 │   └── user-role-header-display.md     <-- Role Header Display & RBAC UI Behavior
 │
 ├── adr/                                <-- Architectural Decision Records (ADRs)
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale
 │   ├── 002-event-driven-state-transitions.md <-- Synchronous Aggregate State Machine Rationale
-│   └── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
+│   ├── 003-passport-hash-chain-in-postgres.md <-- PostgreSQL Append-Only SHA-256 Hash Chain Rationale
+│   ├── 004-observability-stack.md      <-- LGTM Observability Stack Rationale
+│   └── 005-watch-horological-schema.md <-- Watch Schema Horological Attributes
 │
 ├── passport/                           <-- Passport Ledger Subsystem Deep Dives
 │   ├── passport-append-locations.md     <-- Entry Append Locations Across Codebase
@@ -67,6 +71,8 @@ docs/
 * **[Authenticator Console Workflow](authenticator-console-ui.md)** — Authenticator Console UI and verdict submission lifecycle.
 * **[Admin Console Actions](admin-console-actions.md)** — Which trade state transitions admins can drive and how they are authorized.
 * **[Human-Readable Watch Slugs](human-readable-watch-urls.md)** — Watch slug generation and dual UUID/slug URL routing.
+* **[Catalogue Auto-Scroll UX](ui-features/catalogue-auto-scroll.md)** — Anchor-based auto-scroll to the catalogue section on search, brand filter, tab change, and pagination.
+* **[Chrono24-Style Watch Detail Page](ui-features/watch-detail-chrono24-layout.md)** — Watch gallery, purchase box with fee breakdown, specifications matrix, and passport timeline.
 * **[Removal of Quick Demo Login](remove-quick-demo-login.md)** — Security refactoring and removal of demo login UI shortcuts.
 
 ---
@@ -75,6 +81,8 @@ docs/
 * **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM/MikroORM.
 * **[ADR 002: Synchronous Aggregate State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
 * **[ADR 003: Passport Ledger](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chains vs. Blockchain tooling.
+* **[ADR 004: Observability Stack](adr/004-observability-stack.md)** — LGTM (Loki/Grafana/Tempo/Prometheus) stack, metrics listeners, and cAdvisor placement.
+* **[ADR 005: Watch Horological Schema](adr/005-watch-horological-schema.md)** — Extending the Watch model with specifications-matrix attributes.
 
 ---
 

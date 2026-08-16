@@ -41,8 +41,21 @@ model Watch {
   condition       String
   photos          Json
   serialNumber    String   @unique
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  // Horological attributes (issue #65). Optional so existing rows migrate
+  // cleanly and listings remain creatable without full spec sheets.
+  yearOfProduction Int?
+  caseMaterial     String?
+  braceletMaterial String?
+  caseDiameter     String?
+  boxAndPapers     Boolean? @default(false)
+  movement         String?
+  caliber          String?
+  powerReserve     String?
+  bezel            String?
+  waterResistance  String?
+  dialColor        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   sellerId String
   seller   User   @relation(fields: [sellerId], references: [id])
@@ -107,6 +120,8 @@ model Trade {
   buyerRefund     BuyerRefund?
 
   @@index([watchId, state])
+  @@index([buyerId, state])
+  @@index([sellerId, state])
   @@map("trades")
 }
 
@@ -187,6 +202,6 @@ model LedgerEntry {
   // The unique (passportId, prevHash) index makes a chain fork impossible.
 
   @@unique([passportId, prevHash])
-  @@index([passportId])
+  @@index([passportId, createdAt])
   @@map("ledger_entries")
 }

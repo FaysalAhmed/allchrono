@@ -36,7 +36,7 @@ export default function BuyButton({ watchId }: { watchId: string }) {
         disabled={busy}
         className="inline-flex items-center justify-center rounded-md bg-brand-600 px-6 py-3 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
       >
-        {busy ? 'Starting checkout…' : 'Buy now'}
+        {busy ? 'Starting checkout…' : 'Buy Now with Escrow Security'}
       </button>
       {error && (
         <p role="alert" className="text-sm text-red-600">

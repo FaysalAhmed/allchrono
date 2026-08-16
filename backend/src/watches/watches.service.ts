@@ -25,7 +25,9 @@ export function generateWatchSlug(
 }
 const WATCH_DETAILS_INCLUDE = {
   passport: true,
-  seller: { select: { id: true, firstName: true, lastName: true } },
+  seller: {
+    select: { id: true, firstName: true, lastName: true, kycStatus: true },
+  },
   trades: { select: { id: true, state: true } },
 };
 
@@ -62,6 +64,17 @@ export class WatchesService {
             serialNumber: dto.serialNumber,
             sellerId,
             passportId: passport.id,
+            yearOfProduction: dto.yearOfProduction,
+            caseMaterial: dto.caseMaterial,
+            braceletMaterial: dto.braceletMaterial,
+            caseDiameter: dto.caseDiameter,
+            boxAndPapers: dto.boxAndPapers,
+            movement: dto.movement,
+            caliber: dto.caliber,
+            powerReserve: dto.powerReserve,
+            bezel: dto.bezel,
+            waterResistance: dto.waterResistance,
+            dialColor: dto.dialColor,
           },
         });
       });
@@ -229,6 +242,17 @@ export class WatchesService {
       condition: watch.condition,
       photos: watch.photos,
       serialNumber: watch.serialNumber,
+      yearOfProduction: watch.yearOfProduction,
+      caseMaterial: watch.caseMaterial,
+      braceletMaterial: watch.braceletMaterial,
+      caseDiameter: watch.caseDiameter,
+      boxAndPapers: watch.boxAndPapers,
+      movement: watch.movement,
+      caliber: watch.caliber,
+      powerReserve: watch.powerReserve,
+      bezel: watch.bezel,
+      waterResistance: watch.waterResistance,
+      dialColor: watch.dialColor,
       createdAt: watch.createdAt,
       updatedAt: watch.updatedAt,
       seller: watch.seller,

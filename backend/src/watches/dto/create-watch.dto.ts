@@ -1,12 +1,17 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
+  IsInt,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsPositive,
   IsString,
+  Max,
+  Min,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateWatchDto {
   @ApiProperty({ example: '126610LN' })
@@ -52,4 +57,70 @@ export class CreateWatchDto {
   @IsString()
   @IsNotEmpty()
   serialNumber: string;
+
+  // Horological attributes (issue #65). All optional: a listing can be
+  // created without a full spec sheet and enriched later.
+  @ApiPropertyOptional({
+    description: 'Year the watch was produced',
+    example: 2020,
+  })
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @Min(1600)
+  @Max(2100)
+  yearOfProduction?: number;
+
+  @ApiPropertyOptional({ example: 'Stainless steel' })
+  @IsOptional()
+  @IsString()
+  caseMaterial?: string;
+
+  @ApiPropertyOptional({ example: 'Stainless steel' })
+  @IsOptional()
+  @IsString()
+  braceletMaterial?: string;
+
+  @ApiPropertyOptional({ example: '41 mm' })
+  @IsOptional()
+  @IsString()
+  caseDiameter?: string;
+
+  @ApiPropertyOptional({
+    description: 'Whether the watch ships with its original box and papers',
+  })
+  @Type(() => Boolean)
+  @IsOptional()
+  @IsBoolean()
+  boxAndPapers?: boolean;
+
+  @ApiPropertyOptional({ example: 'Automatic' })
+  @IsOptional()
+  @IsString()
+  movement?: string;
+
+  @ApiPropertyOptional({ example: '3235' })
+  @IsOptional()
+  @IsString()
+  caliber?: string;
+
+  @ApiPropertyOptional({ example: '70 hours' })
+  @IsOptional()
+  @IsString()
+  powerReserve?: string;
+
+  @ApiPropertyOptional({ example: 'Ceramic' })
+  @IsOptional()
+  @IsString()
+  bezel?: string;
+
+  @ApiPropertyOptional({ example: '300 m' })
+  @IsOptional()
+  @IsString()
+  waterResistance?: string;
+
+  @ApiPropertyOptional({ example: 'Black' })
+  @IsOptional()
+  @IsString()
+  dialColor?: string;
 }
