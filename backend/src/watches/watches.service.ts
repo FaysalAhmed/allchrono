@@ -77,6 +77,18 @@ export class WatchesService {
     return this.findOneByReference(dto.referenceNumber);
   }
 
+  async getBrands(): Promise<string[]> {
+    const records = await this.prisma.watch.findMany({
+      select: { brand: true },
+      distinct: ['brand'],
+    });
+
+    return records
+      .map((r) => r.brand?.trim())
+      .filter((b): b is string => Boolean(b))
+      .sort((a, b) => a.localeCompare(b));
+  }
+
   async list(query: ListWatchesQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 12;

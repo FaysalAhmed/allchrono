@@ -25,20 +25,15 @@ export default async function CataloguePage({
     : undefined;
   const searchQuery = searchParams.q?.trim() || '';
 
-  // Fetch page data and full watch list to discover dynamic available brands
-  const [{ data: rawData, meta }, { data: allWatches }] = await Promise.all([
+  // Fetch page data and lightweight distinct brands list from backend endpoint
+  const [{ data: rawData, meta }, availableBrands] = await Promise.all([
     api.listWatches({
       page,
       limit: PAGE_SIZE,
       status,
     }),
-    api.listWatches({ limit: 100 }),
+    api.getWatchBrands().catch(() => []),
   ]);
-
-  // Extract unique brands dynamically from active inventory
-  const availableBrands = Array.from(
-    new Set(allWatches.map((w) => w.brand?.trim()).filter(Boolean)),
-  ).sort((a, b) => a.localeCompare(b));
 
   const popularBrands = availableBrands.length > 0
     ? availableBrands
