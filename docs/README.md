@@ -28,7 +28,8 @@ docs/
 │   ├── frontend-rbac-and-role-routing.md <-- Frontend RBAC & Role-Based Console Guard Architecture
 │   ├── human-readable-watch-urls.md     <-- Watch Slug Generation & Dual URL Routing
 │   ├── remove-quick-demo-login.md       <-- Removal of Quick Demo Login UI Guide
-│   └── user-role-header-display.md     <-- Role Header Display & RBAC UI Behavior
+│   ├── user-role-header-display.md     <-- Role Header Display & RBAC UI Behavior
+│   └── catalogue-auto-scroll.md        <-- Auto-scroll to #catalogue on navigation (issue #63)
 │
 ├── adr/                                <-- Architectural Decision Records (ADRs)
 │   ├── 001-orm-choice.md               <-- Prisma ORM Choice Rationale

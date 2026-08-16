@@ -20,6 +20,7 @@ git checkout master && git merge --no-ff hotfix/1.0.1 && git push            # f
 ```
 
 ## GitFlow Rules
+- **Default code workflow**: Whenever writing or editing code, always create a new `feature/*` branch off `develop`; when the task is done, open a Pull Request targeting `develop` (`gh pr create --base develop`). Never commit code directly on `develop` or `master`.
 - Always branch from the correct base (`develop` for features/releases, `master` for hotfixes)
 - Merge with `--no-ff` to preserve branch history
 - Run tests before merging; CI must pass

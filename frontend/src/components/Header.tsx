@@ -30,7 +30,7 @@ export default function Header() {
         </Link>
         <nav className="flex items-center gap-6 text-sm">
           <Link
-            href="/"
+            href="/#catalogue"
             className="text-slate-600 transition-colors hover:text-brand-600"
           >
             Catalogue
