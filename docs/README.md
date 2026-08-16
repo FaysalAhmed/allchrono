@@ -28,6 +28,7 @@ docs/
 │   ├── buyer-purchases-dashboard.md    <-- Buyer Purchases Dashboard & Dispute CTAs
 │   ├── frontend-rbac-and-role-routing.md <-- Frontend RBAC & Role-Based Console Guard Architecture
 │   ├── human-readable-watch-urls.md     <-- Watch Slug Generation & Dual URL Routing
+│   ├── luxury-svg-watch-placeholder.md  <-- Luxury SVG 'Image Not Available' Placeholder
 │   ├── remove-quick-demo-login.md       <-- Removal of Quick Demo Login UI Guide
 │   └── user-role-header-display.md     <-- Role Header Display & RBAC UI Behavior
 │
@@ -68,6 +69,7 @@ docs/
 * **[Authenticator Console Workflow](authenticator-console-ui.md)** — Authenticator Console UI and verdict submission lifecycle.
 * **[Admin Console Actions](admin-console-actions.md)** — Which trade state transitions admins can drive and how they are authorized.
 * **[Human-Readable Watch Slugs](human-readable-watch-urls.md)** — Watch slug generation and dual UUID/slug URL routing.
+* **[Luxury SVG Watch Placeholder](ui-features/luxury-svg-watch-placeholder.md)** — Branded 'Image Not Available' placeholder for listings without photos or with broken URLs.
 * **[Removal of Quick Demo Login](remove-quick-demo-login.md)** — Security refactoring and removal of demo login UI shortcuts.
 
 ---
