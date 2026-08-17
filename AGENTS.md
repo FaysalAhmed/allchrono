@@ -44,12 +44,16 @@ git checkout master && git merge --no-ff hotfix/1.0.1 && git push            # f
 
 ## Quick Commands
 ```bash
-docker compose up --build                  # start everything
-docker compose exec backend npm run seed   # seed 1 seller, 1 buyer, 1 authenticator, 3 watches
-docker compose exec backend npm run test   # backend unit tests
-docker compose exec backend npm run test:e2e  # backend e2e tests
-docker compose exec frontend npm test      # frontend tests
+docker compose -p allchrono_<unique_id> up --build                  # start everything with isolated project name and available ports
+docker compose -p allchrono_<unique_id> exec backend npm run seed   # seed 1 seller, 1 buyer, 1 authenticator, 3 watches
+docker compose -p allchrono_<unique_id> exec backend npm run test   # backend unit tests
+docker compose -p allchrono_<unique_id> exec backend npm run test:e2e  # backend e2e tests
+docker compose -p allchrono_<unique_id> exec frontend npm test      # frontend tests
 ```
+
+## Docker Isolation & Port Binding Rules
+- **Unique Project Name (`-p`)**: Each docker compose run MUST use a separate project name (e.g. `-p allchrono_<timestamp_or_agent_id>`) to prevent container collisions with other running instances.
+- **Available Port Allocation**: Each run MUST dynamically detect and bind free/available host ports (`POSTGRES_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`) rather than hardcoding default ports (e.g., 5432, 3001, 3000) whenever conflicting instances exist.
 
 ## Env / Secrets
 - `PASSPORT_SIGNER_PRIVATE_KEY` — required for passport signing (static keypair)
