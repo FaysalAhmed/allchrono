@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, getAuthUser, SellerTradeProjection, Watch } from '@/lib/api';
-import { SellerAuthBanner } from '@/components/SellerAuthBanner';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
 const ACTIVE_STATES = [
@@ -114,8 +113,6 @@ export function SellerDashboard() {
           + Create New Listing
         </Link>
       </div>
-
-      <SellerAuthBanner onAuthChange={fetchData} />
 
       {justCreated && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
