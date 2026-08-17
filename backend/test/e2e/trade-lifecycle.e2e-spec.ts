@@ -4,6 +4,7 @@ import * as request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { TradingService } from '../../src/trading/trading.service';
 
 jest.setTimeout(30000);
 
@@ -177,7 +178,7 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ watchId })
       .expect(201);
 
-    expect(res.body.data).toMatchObject({
+    expect(res.body).toMatchObject({
       state: 'DRAFT',
       watch: { id: watchId },
       seller: { id: sellerId },
@@ -186,10 +187,10 @@ describe('Trade lifecycle (e2e)', () => {
       projection: 'BUYER',
     });
     // The buyer projection must not expose the seller's commission/payout.
-    expect(res.body.data.commission).toBeUndefined();
-    expect(res.body.data.netPayout).toBeUndefined();
+    expect(res.body.commission).toBeUndefined();
+    expect(res.body.netPayout).toBeUndefined();
 
-    const tradeId = res.body.data.id;
+    const tradeId = res.body.id;
     (global as any).__tradeId = tradeId;
   });
 
@@ -200,7 +201,7 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${sellerToken}`)
       .expect(201);
 
-    expect(res.body.data.state).toBe('PENDING_AUTH');
+    expect(res.body.state).toBe('PENDING_AUTH');
   });
 
   it('POST /trades/:id/authentication-verdict PASS moves to AUTH_PASSED', async () => {
@@ -211,9 +212,9 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ verdict: 'PASS', notes: 'Looks good', photoHashes: [] })
       .expect(201);
 
-    expect(res.body.data.state).toBe('AUTH_PASSED');
-    expect(res.body.data.authReport).toBeDefined();
-    expect(res.body.data.authReport.verdict).toBe('PASS');
+    expect(res.body.state).toBe('AUTH_PASSED');
+    expect(res.body.authReport).toBeDefined();
+    expect(res.body.authReport.verdict).toBe('PASS');
   });
 
   it('POST /trades/:id/fund-escrow moves to ESCROW_FUNDED', async () => {
@@ -225,9 +226,9 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ amount: 10000 })
       .expect(201);
 
-    expect(res.body.data.state).toBe('ESCROW_FUNDED');
-    expect(res.body.data.buyerFundedAmount).toBe(10000);
-    expect(res.body.data.shipmentSlaDeadline).toBeUndefined();
+    expect(res.body.state).toBe('ESCROW_FUNDED');
+    expect(res.body.buyerFundedAmount).toBe(10000);
+    expect(res.body.shipmentSlaDeadline).toBeUndefined();
   });
 
   it('POST /trades/:id/fund-escrow is idempotent on same key + body', async () => {
@@ -239,7 +240,7 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ amount: 10000 })
       .expect(200);
 
-    expect(res.body.data.state).toBe('ESCROW_FUNDED');
+    expect(res.body.state).toBe('ESCROW_FUNDED');
   });
 
   it('POST /trades/:id/fund-escrow returns 409 on same key + different body', async () => {
@@ -260,9 +261,9 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ trackingNumber: 'TRK-12345' })
       .expect(201);
 
-    expect(res.body.data.state).toBe('SHIPPED');
-    expect(res.body.data.trackingNumber).toBe('TRK-12345');
-    expect(res.body.data.shippedAt).toBeDefined();
+    expect(res.body.state).toBe('SHIPPED');
+    expect(res.body.trackingNumber).toBe('TRK-12345');
+    expect(res.body.shippedAt).toBeDefined();
   });
 
   it('POST /trades/:id/mark-delivered moves to DELIVERED', async () => {
@@ -272,9 +273,9 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(201);
 
-    expect(res.body.data.state).toBe('DELIVERED');
-    expect(res.body.data.deliveredAt).toBeDefined();
-    expect(res.body.data.disputeDeadline).toBeUndefined();
+    expect(res.body.state).toBe('DELIVERED');
+    expect(res.body.deliveredAt).toBeDefined();
+    expect(res.body.disputeDeadline).toBeUndefined();
   });
 
   it('POST /trades/:id/release moves to RELEASED', async () => {
@@ -284,8 +285,8 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${buyerToken}`)
       .expect(201);
 
-    expect(res.body.data.state).toBe('RELEASED');
-    expect(res.body.data.releasedAt).toBeDefined();
+    expect(res.body.state).toBe('RELEASED');
+    expect(res.body.releasedAt).toBeDefined();
   });
 
   it('GET /trades/:id returns seller projection with net payout and commission', async () => {
@@ -295,11 +296,11 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${sellerToken}`)
       .expect(200);
 
-    expect(res.body.data.projection).toBe('SELLER');
-    expect(res.body.data.netPayout).toBe(9300);
-    expect(res.body.data.commission).toBe(700);
-    expect(res.body.data.shipmentSlaDeadline).toBeDefined();
-    expect(res.body.data.buyerFundedAmount).toBeUndefined();
+    expect(res.body.projection).toBe('SELLER');
+    expect(res.body.netPayout).toBe(9300);
+    expect(res.body.commission).toBe(700);
+    expect(res.body.shipmentSlaDeadline).toBeDefined();
+    expect(res.body.buyerFundedAmount).toBeUndefined();
   });
 
   it('GET /trades/:id returns buyer projection with funded amount and dispute deadline', async () => {
@@ -309,11 +310,157 @@ describe('Trade lifecycle (e2e)', () => {
       .set('Authorization', `Bearer ${buyerToken}`)
       .expect(200);
 
-    expect(res.body.data.projection).toBe('BUYER');
-    expect(res.body.data.buyerFundedAmount).toBe(10000);
-    expect(res.body.data.disputeDeadline).toBeDefined();
-    expect(res.body.data.netPayout).toBeUndefined();
-    expect(res.body.data.commission).toBeUndefined();
+    expect(res.body.projection).toBe('BUYER');
+    expect(res.body.buyerFundedAmount).toBe(10000);
+    expect(res.body.disputeDeadline).toBeDefined();
+    expect(res.body.netPayout).toBeUndefined();
+    expect(res.body.commission).toBeUndefined();
+  });
+
+  it('POST /trades/:id/authentication-verdict FAIL moves to AUTH_FAILED', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/trades')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({ watchId })
+      .expect(201);
+    const tradeId = created.body.id;
+
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/submit-for-auth`)
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .expect(201);
+
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/authentication-verdict`)
+      .set('Authorization', `Bearer ${authenticatorToken}`)
+      .send({ verdict: 'FAIL', notes: 'Movement cannot be verified' })
+      .expect(201);
+
+    expect(res.body.state).toBe('AUTH_FAILED');
+    expect(res.body.authReport).toBeDefined();
+    expect(res.body.authReport.verdict).toBe('FAIL');
+  });
+
+  it('expires an AUTH_PASSED trade into EXPIRED', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/trades')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({ watchId })
+      .expect(201);
+    const tradeId = created.body.id;
+
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/submit-for-auth`)
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/authentication-verdict`)
+      .set('Authorization', `Bearer ${authenticatorToken}`)
+      .send({ verdict: 'PASS', notes: 'Genuine' })
+      .expect(201);
+
+    // EXPIRED has no public HTTP endpoint (it is driven by the internal
+    // expiry job), so drive the application service directly and verify the
+    // resulting state through the public read API.
+    const tradingService = app.get(TradingService);
+    await tradingService.expire(tradeId);
+
+    const res = await request(app.getHttpServer())
+      .get(`/trades/${tradeId}`)
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .expect(200);
+
+    expect(res.body.state).toBe('EXPIRED');
+  });
+
+  it('POST /trades/:id/refund-pre-ship moves ESCROW_FUNDED to REFUNDED_PRE_SHIP', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/trades')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({ watchId })
+      .expect(201);
+    const tradeId = created.body.id;
+
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/submit-for-auth`)
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/authentication-verdict`)
+      .set('Authorization', `Bearer ${authenticatorToken}`)
+      .send({ verdict: 'PASS', notes: 'Genuine' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/fund-escrow`)
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .set('idempotency-key', 'key-refund-pre-ship')
+      .send({ amount: 10000 })
+      .expect(201);
+
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/refund-pre-ship`)
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .expect(201);
+
+    expect(res.body.state).toBe('REFUNDED_PRE_SHIP');
+
+    const refund = await prisma.buyerRefund.findFirst({
+      where: { tradeId },
+    });
+    expect(refund).not.toBeNull();
+    expect(Number(refund!.amount)).toBe(10000);
+  });
+
+  it('POST /trades/:id/refund-post-delivery moves DISPUTED to REFUNDED_POST_DELIVERY', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/trades')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({ watchId })
+      .expect(201);
+    const tradeId = created.body.id;
+
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/submit-for-auth`)
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/authentication-verdict`)
+      .set('Authorization', `Bearer ${authenticatorToken}`)
+      .send({ verdict: 'PASS', notes: 'Genuine' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/fund-escrow`)
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .set('idempotency-key', 'key-refund-post-delivery')
+      .send({ amount: 10000 })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/mark-shipped`)
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .send({ trackingNumber: 'TRK-REFUND-PD' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/mark-delivered`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/dispute`)
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({ reason: 'Received a fake watch' })
+      .expect(201);
+
+    const res = await request(app.getHttpServer())
+      .post(`/trades/${tradeId}/refund-post-delivery`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(201);
+
+    expect(res.body.state).toBe('REFUNDED_POST_DELIVERY');
+
+    const refund = await prisma.buyerRefund.findFirst({
+      where: { tradeId },
+    });
+    expect(refund).not.toBeNull();
+    expect(Number(refund!.amount)).toBe(10000);
   });
 
   it('POST /trades/:id/dispute moves to DISPUTED', async () => {
@@ -337,8 +484,8 @@ describe('Trade lifecycle (e2e)', () => {
       .send({ reason: 'Watch arrived damaged' })
       .expect(201);
 
-    expect(res.body.data.state).toBe('DISPUTED');
-    expect(res.body.data.disputeReason).toBe('Watch arrived damaged');
+    expect(res.body.state).toBe('DISPUTED');
+    expect(res.body.disputeReason).toBe('Watch arrived damaged');
 
     await prisma.trade.delete({ where: { id: trade.id } });
   });

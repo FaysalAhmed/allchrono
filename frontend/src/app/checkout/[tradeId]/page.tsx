@@ -51,7 +51,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="flex flex-col items-start gap-6">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 flex flex-col items-start gap-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">
           Checkout · {trade.watch.brand} {trade.watch.model}

@@ -106,7 +106,11 @@ model Trade {
   sellerPayout    SellerPayout?
   buyerRefund     BuyerRefund?
 
+  // Composite indexes for the seller/buyer dashboard queries (issue #32):
+  // filtering by party + state now uses a narrow index.
   @@index([watchId, state])
+  @@index([sellerId, state])
+  @@index([buyerId, state])
   @@map("trades")
 }
 
@@ -114,7 +118,10 @@ model IdempotencyKey {
   id              String   @id @default(uuid())
   key             String   @unique
   tradeId         String
-  trade           Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  // RESTRICT matches the DB (issue #32): an idempotency key must never be
+  // silently dropped with its trade, otherwise a replayed key could return a
+  // stale cached response for a new trade.
+  trade           Trade    @relation(fields: [tradeId], references: [id], onDelete: Restrict)
   requestBodyHash String
   responseBody    Json
   createdAt       DateTime @default(now())
@@ -185,8 +192,11 @@ model LedgerEntry {
   // the hash chain (prevHash -> thisHash) is verified on read by the
   // passport module and returns verified=false on mismatch.
   // The unique (passportId, prevHash) index makes a chain fork impossible.
+  // The composite (passportId, createdAt) index serves the walkChain read path
+  // (filter by passport + order by createdAt); it supersedes the plain
+  // (passportId) index (issue #32).
 
   @@unique([passportId, prevHash])
-  @@index([passportId])
+  @@index([passportId, createdAt])
   @@map("ledger_entries")
 }

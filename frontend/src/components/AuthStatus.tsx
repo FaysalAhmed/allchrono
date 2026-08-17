@@ -52,18 +52,21 @@ export function AuthStatus() {
       user.roles && user.roles.length > 0 ? ` (${user.roles.join(', ')})` : '';
 
     return (
-      <div className="flex items-center gap-3">
-        <span className="text-sm text-slate-600">
+      <div className="flex items-center gap-3 bg-brand-paper px-3 py-1.5 rounded border border-[#EAEAEA]">
+        <div className="flex h-7 w-7 items-center justify-center rounded bg-brand-emerald-deep text-brand-gold font-bold text-xs font-serif">
+          {user.firstName ? user.firstName.charAt(0).toUpperCase() : 'U'}
+        </div>
+        <span className="text-sm text-brand-ink">
           Signed in as{' '}
-          <span className="font-medium text-slate-900">
+          <span className="font-semibold text-brand-emerald-deep">
             {user.firstName} {user.lastName}
-            <span className="text-slate-500 font-normal">{rolesText}</span>
+            <span className="text-brand-gold font-medium">{rolesText}</span>
           </span>
         </span>
         <button
           type="button"
           onClick={signOut}
-          className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
         >
           Sign out
         </button>
@@ -74,7 +77,7 @@ export function AuthStatus() {
   return (
     <Link
       href="/login"
-      className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+      className="rounded bg-brand-emerald-deep px-5 py-2 text-sm font-medium text-brand-ivory shadow-sm transition-colors hover:bg-brand-emerald-mid"
     >
       Sign in
     </Link>

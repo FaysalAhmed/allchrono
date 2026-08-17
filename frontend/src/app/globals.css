@@ -3,11 +3,60 @@
 @tailwind utilities;
 
 :root {
-  --foreground: #0f172a;
-  --background: #f8fafc;
+  --foreground: #14171a;
+  --background: #fdfdfc;
+  --brand-emerald-deep: #042f24;
+  --brand-gold: #c5a059;
+  --brand-paper: #f7f7f4;
 }
 
 body {
   color: var(--foreground);
-  background: var(--background);
+  background-color: var(--background);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif,
+.font-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Glassmorphism & Card Utilities */
+.glass-panel {
+  background: rgba(253, 253, 252, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.chrono-badge-gold {
+  background: linear-gradient(135deg, #fbf6eb 0%, #f3e9d2 100%);
+  color: #8c6820;
+  border: 1px solid rgba(197, 160, 89, 0.3);
+}
+
+.chrono-badge-green {
+  background: linear-gradient(135deg, #e6f4ed 0%, #d1ebe0 100%);
+  color: #042f24;
+  border: 1px solid rgba(4, 47, 36, 0.2);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f7f7f4;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #042f24;
 }
