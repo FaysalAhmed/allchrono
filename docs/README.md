@@ -10,6 +10,9 @@ Welcome to the **AllChrono** documentation portal. This directory contains the c
 docs/
 ├── README.md                           <-- (Master Documentation Portal - You are here)
 ├── walkthrough.md                      <-- Project Walkthrough & System Invariants (Core Spec Deliverable)
+├── release-notes-v1.1.0.md             <-- Release Notes for Version 1.1.0
+├── gcp-deployment-guide.md             <-- GCP Free Tier & Staging Deployment Guide
+├── chrono24-frontend-redesign.md       <-- Chrono24 Luxury Frontend Technical Spec
 ├── supplementary-documentation.md      <-- Combined Supplementary System Documentation (SRS, SAD, Specs)
 ├── project-overview.md                 <-- Comprehensive System Overview & Features
 ├── code-review-and-audit-report.md    <-- Repository Code Review & Technical Audit Findings
@@ -91,6 +94,7 @@ docs/
 * **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM/MikroORM.
 * **[ADR 002: Synchronous Aggregate State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
 * **[ADR 003: Passport Ledger](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chains vs. Blockchain tooling.
+* **[ADR 004: Database Structure Optimizations](adr/004-database-structure-optimizations.md)** — Composite indexes, domain CHECKs, DB-level `updated_at` trigger, and FK reconciliation (issue #32).
 
 ---
 

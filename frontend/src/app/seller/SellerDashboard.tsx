@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, getAuthUser, SellerTradeProjection, Watch } from '@/lib/api';
-import { SellerAuthBanner } from '@/components/SellerAuthBanner';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
 const ACTIVE_STATES = [
@@ -99,7 +98,7 @@ export function SellerDashboard() {
     : watches;
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Seller Console</h1>
@@ -114,8 +113,6 @@ export function SellerDashboard() {
           + Create New Listing
         </Link>
       </div>
-
-      <SellerAuthBanner onAuthChange={fetchData} />
 
       {justCreated && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
@@ -345,6 +342,97 @@ export function SellerDashboard() {
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Seller's Watch Listings Section */}
+      <section className="mt-8 rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div>
+            <h2 className="font-semibold text-slate-900">My Watch Listings</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              All timepieces created and listed under your seller account ({myWatches.length})
+            </p>
+          </div>
+          <Link
+            href="/seller/list/new"
+            className="rounded bg-brand-emerald-deep px-3.5 py-1.5 text-xs font-semibold text-brand-ivory hover:bg-brand-emerald-mid"
+          >
+            + New Listing
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="p-8 text-center text-sm text-slate-500">Loading watch listings...</div>
+        ) : myWatches.length === 0 ? (
+          <div className="p-8 text-center text-sm text-slate-500">
+            You have not listed any watches yet.{' '}
+            <Link href="/seller/list/new" className="font-semibold text-brand-emerald-deep underline">
+              Create your first watch listing &rarr;
+            </Link>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-6 py-3">Watch & Reference</th>
+                  <th className="px-6 py-3">Serial Number</th>
+                  <th className="px-6 py-3">Asking Price</th>
+                  <th className="px-6 py-3">Status</th>
+                  <th className="px-6 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {myWatches.map((watch) => (
+                  <tr key={watch.id} className="hover:bg-slate-50/50">
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-slate-900">
+                        {watch.brand} {watch.model}
+                      </div>
+                      <div className="font-mono text-xs text-slate-500">
+                        Ref: {watch.referenceNumber}
+                      </div>
+                    </td>
+
+                    <td className="px-6 py-4 font-mono text-xs text-slate-600">
+                      {watch.serialNumber}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <div className="font-display font-semibold text-brand-emerald-deep">
+                        ${watch.askingPrice?.toLocaleString()}
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-400">7% comm included</div>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          watch.status === 'AVAILABLE'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : watch.status === 'IN_TRADE'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-slate-100 text-slate-800'
+                        }`}
+                      >
+                        {watch.status}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-4 text-right">
+                      <Link
+                        href={`/watches/${watch.slug ?? watch.id}`}
+                        className="text-xs font-medium text-brand-emerald-deep hover:underline"
+                      >
+                        View Details &rarr;
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

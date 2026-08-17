@@ -2,14 +2,12 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { api, PassportResponse, SellerTradeProjection } from '@/lib/api';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
-export default function SellerTradeDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default function SellerTradeDetailPage() {
+  const { id } = useParams<{ id: string }>();
   const [trade, setTrade] = useState<SellerTradeProjection | null>(null);
   const [passport, setPassport] = useState<PassportResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,7 +22,7 @@ export default function SellerTradeDetailPage({
     setLoading(true);
     setError(null);
     try {
-      const tradeData = await api.getTrade(params.id);
+      const tradeData = await api.getTrade(id);
       setTrade(tradeData);
 
       if (tradeData.watch?.serialNumber) {
@@ -40,7 +38,7 @@ export default function SellerTradeDetailPage({
     } finally {
       setLoading(false);
     }
-  }, [params.id]);
+  }, [id]);
 
   useEffect(() => {
     fetchTradeDetails();
@@ -105,7 +103,8 @@ export default function SellerTradeDetailPage({
   const isAuthFailed = trade.state === 'AUTH_FAILED';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl space-y-8">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-5">
         <div>
@@ -385,6 +384,7 @@ export default function SellerTradeDetailPage({
           </p>
         )}
       </section>
+    </div>
     </div>
   );
 }

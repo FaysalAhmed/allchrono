@@ -44,12 +44,11 @@ export default function LoginForm({ next }: { next?: string }) {
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-6">
+    <div className="w-full max-w-md space-y-6">
       <div className="text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Sign in to AllChrono</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Enter your registered email address and password to sign in.
-        </p>
+        <h1 className="font-display text-3xl font-normal text-brand-emerald-deep">
+          Sign in to AllChrono
+        </h1>
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">

@@ -23,9 +23,13 @@ When a route wrapped in `<RequireAuth allowedRoles={['SELLER', 'ADMIN']}>` is ac
 
 ## 2. Dynamic Navigation Links ([`Header.tsx`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/components/Header.tsx))
 
-The header navigation bar subscribes to authentication changes via `onAuthChange`:
-- **Catalogue (`/`)**: Visible to all users.
-- **My Purchases (`/purchases`)**: Visible to all users.
-- **Seller Console (`/seller`)**: Visible to users with `SELLER` or `ADMIN` roles (or unauthenticated visitors). Hidden when signed in as a `BUYER`.
-- **Authenticator Console (`/authenticator`)**: Visible to users with `AUTHENTICATOR` or `ADMIN` roles. Hidden when signed in as a `BUYER` or `SELLER`.
-- **Admin Console (`/admin`)**: Visible exclusively to users with `ADMIN` role.
+The header navigation bar subscribes to authentication changes via `onAuthChange`. To keep the topbar compact, secondary links are grouped under a single **Menu** dropdown ([`NavDropdown.tsx`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/components/NavDropdown.tsx)) while the primary **Catalogue** link stays visible inline:
+
+- **Catalogue (`/`)**: Always visible inline (all users).
+- **Menu dropdown** containing (filtered by role):
+  - **My Purchases (`/purchases`)**: Visible to all users.
+  - **Seller Console (`/seller`)**: Visible to users with `SELLER` or `ADMIN` roles (or unauthenticated visitors). Hidden when signed in as a `BUYER`.
+  - **Authenticator Console (`/authenticator`)**: Visible to users with `AUTHENTICATOR` or `ADMIN` roles. Hidden when signed in as a `BUYER` or `SELLER`.
+  - **Admin Console (`/admin`)**: Visible exclusively to users with `ADMIN` role.
+
+The dropdown closes on outside click, on `Escape`, and on link selection. See [`compact-topbar-dropdown.md`](compact-topbar-dropdown.md) for the full implementation walkthrough.

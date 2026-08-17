@@ -1,14 +1,14 @@
 # Frontend Architecture: RSC Boundaries, Data Fetching & Performance
 
 > **Audience**: anyone reviewing or extending the AllChrono frontend, plus interview
-> preparation. This document explains how the Next.js 14 App Router frontend draws the
+> preparation. This document explains how the Next.js 16 App Router frontend draws the
 > server/client component boundary, how it fetches data, how it mutates and invalidates
 > state, how it stays SEO-correct on public pages, and the deliberate tradeoffs it makes
 > on perceived performance for authenticated pages.
 
 ## 1. Overview
 
-The frontend (`frontend/src/`) is Next.js 14.2.35 + React 18 + Tailwind, using the
+The frontend (`frontend/src/`) is Next.js 16 + React 19 + Tailwind, using the
 **App Router** (`frontend/src/app/`). There is no SWR / React Query / Redux — data
 fetching and "cache" management are hand-rolled in `frontend/src/lib/api.ts`. The UI
 is deliberately split into two regimes:
@@ -194,7 +194,51 @@ components).** The tradeoff is a scope decision, not an oversight.
 
 ---
 
-## 7. Key Files
+## 7. Next.js 16 Upgrade Notes (issue #61)
+
+Upgraded from **Next.js 14.2.35 + React 18** to **Next.js 16.3.1 + React 19**.
+Breaking changes that required code changes:
+
+1. **Async `params` / `searchParams`** (Next.js 15+):
+   - Server pages and `generateMetadata` now receive `Promise<{...}>` props and must
+     `await` them: `app/page.tsx`, `app/login/page.tsx`,
+     `app/watches/[id]/page.tsx`.
+   - Client page components cannot `await` params (no hooks after `await`), so they
+     switched from the `params` prop to `useParams()` from `next/navigation`:
+     `app/checkout/[tradeId]/page.tsx`, `app/seller/trades/[id]/page.tsx`,
+     `app/admin/trades/[id]/page.tsx`.
+   - `useSearchParams()` in `app/seller/page.tsx` was already wrapped in
+     `Suspense`, which Next 15+ requires.
+
+2. **Turbopack is the default bundler** for `next build`/`next dev`. No webpack
+   customisation existed, so the build works as-is; Next auto-migrated
+   `tsconfig.json` (`jsx: react-jsx`, `target: ES2017`, added
+   `.next/dev/types/**/*.ts`).
+
+3. **`next lint` was removed** — linting now runs ESLint 9 directly via the flat
+   config `eslint.config.mjs` (`eslint-config-next/core-web-vitals` +
+   `eslint-config-next/typescript`), replacing `.eslintrc.json`. The npm script is
+   now `"lint": "eslint ."`.
+
+4. **New React Compiler lint rule `react-hooks/set-state-in-effect`** (error by
+   default in eslint-config-next 16) flags the legacy fetch-on-mount
+   (`useEffect` + `setState`) pattern used by the pre-refactor pages. These
+   components are being rewritten onto TanStack Query + Zustand (PR #73), so the
+   rule is scoped to `warn` here with a comment in `eslint.config.mjs`. One
+   genuine issue (`window.location.href` in `RequireAuth.tsx`) was fixed to
+   `router.replace('/login')`.
+
+5. **Runtime compatibility**:
+   - `@testing-library/react` bumped to v16 (React 19 support); jest 29 and the
+     existing suites pass unchanged.
+   - Frontend Docker image bumped from `node:20-alpine` to `node:22-alpine`
+     (Node 20 reached EOL; Next 16 requires ≥ 20.9). Duplicated `COPY` blocks in
+     the Dockerfile were removed.
+   - `npm audit` is clean after `npm audit fix` (nanoid bump).
+
+---
+
+## 8. Key Files
 
 | Concern | File |
 | :--- | :--- |

@@ -16,6 +16,7 @@ describe('WatchesController', () => {
     create: jest.fn(),
     list: jest.fn(),
     findOne: jest.fn(),
+    getBrands: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -58,5 +59,14 @@ describe('WatchesController', () => {
     await controller.findOne('watch-1');
 
     expect(service.findOne).toHaveBeenCalledWith('watch-1');
+  });
+
+  it('delegates distinct brand retrieval to the service', async () => {
+    service.getBrands.mockResolvedValue(['Omega', 'Rolex']);
+
+    const result = await controller.getBrands();
+
+    expect(service.getBrands).toHaveBeenCalled();
+    expect(result).toEqual(['Omega', 'Rolex']);
   });
 });

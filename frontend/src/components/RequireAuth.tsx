@@ -68,7 +68,7 @@ export function RequireAuth({
               <button
                 onClick={() => {
                   clearStoredToken();
-                  window.location.href = '/login';
+                  router.replace('/login');
                 }}
                 className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50"
               >

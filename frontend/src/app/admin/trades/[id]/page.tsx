@@ -2,16 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import type { PassportResponse, Trade } from '@/lib/api';
 import TradeStateBadge from '@/components/TradeStateBadge';
 import { SlaCountdown } from '@/components/SlaCountdown';
 
-export default function AdminTradeDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default function AdminTradeDetailPage() {
+  const { id } = useParams<{ id: string }>();
   const [trade, setTrade] = useState<Trade | null>(null);
   const [passport, setPassport] = useState<PassportResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,7 +24,7 @@ export default function AdminTradeDetailPage({
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getTrade(params.id);
+      const data = await api.getTrade(id);
       setTrade(data);
       if (data.watch?.serialNumber) {
         try {
@@ -40,7 +38,7 @@ export default function AdminTradeDetailPage({
     } finally {
       setLoading(false);
     }
-  }, [params.id]);
+  }, [id]);
 
   useEffect(() => {
     fetchTrade();
@@ -95,7 +93,8 @@ export default function AdminTradeDetailPage({
   const state = trade.state;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl space-y-8">
       <div className="flex items-center justify-between border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-3">
@@ -436,6 +435,7 @@ export default function AdminTradeDetailPage({
           </p>
         )}
       </section>
+    </div>
     </div>
   );
 }

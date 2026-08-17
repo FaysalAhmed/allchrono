@@ -93,7 +93,8 @@ export default function CreateListingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-2xl">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Create Watch Listing</h1>
@@ -343,6 +344,7 @@ export default function CreateListingPage() {
           )}
         </form>
       </div>
+    </div>
     </div>
   );
 }

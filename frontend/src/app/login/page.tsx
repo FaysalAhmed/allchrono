@@ -6,23 +6,15 @@ export const metadata: Metadata = {
   description: 'Sign in to AllChrono to buy authenticated luxury watches.',
 };
 
-export default function LoginPage({
+export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { next?: string };
+  searchParams: Promise<{ next?: string }>;
 }) {
+  const { next } = await searchParams;
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center py-8">
-      <div className="flex flex-col items-center gap-4">
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold text-slate-900">Sign in</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Sign in to buy authenticated luxury watches or manage your seller
-            console.
-          </p>
-        </div>
-        <LoginForm next={searchParams.next} />
-      </div>
+    <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-brand-canvas">
+      <LoginForm next={next} />
     </div>
   );
 }

@@ -49,7 +49,7 @@ $$\text{DRAFT} \longrightarrow \text{PENDING\_AUTH} \longrightarrow \text{AUTH\_
 
 ---
 
-### 4. 🌐 Dual Frontend Surfaces (Next.js 14 App Router)
+### 4. 🌐 Dual Frontend Surfaces (Next.js 16 App Router)
 * **Seller Console**: Authenticated dashboard to create listings, track trade SLA countdowns, and view net payouts.
 * **Buyer Catalogue & Checkout**: SEO-optimized public catalogue (RSC), watch detail page with live passport verification status, and idempotent checkout UI with post-delivery dispute/release triggers.
 
@@ -58,5 +58,5 @@ $$\text{DRAFT} \longrightarrow \text{PENDING\_AUTH} \longrightarrow \text{AUTH\_
 ## 🛠️ Technology Stack & Infrastructure
 
 * **Backend API**: NestJS + Prisma ORM + PostgreSQL ([`backend/`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/backend/))
-* **Frontend App**: Next.js 14 App Router + Vanilla CSS ([`frontend/`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/))
+* **Frontend App**: Next.js 16 App Router + Vanilla CSS ([`frontend/`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/))
 * **Orchestration**: Single-command startup via [`docker-compose.yml`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/docker-compose.yml) (`docker compose up --build`)
