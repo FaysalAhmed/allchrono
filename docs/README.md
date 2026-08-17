@@ -94,6 +94,7 @@ docs/
 * **[ADR 001: ORM Choice](adr/001-orm-choice.md)** — Rationale for selecting Prisma ORM over TypeORM/MikroORM.
 * **[ADR 002: Synchronous Aggregate State Transitions](adr/002-event-driven-state-transitions.md)** — Synchronous Aggregate Root transitions vs. Asynchronous Event Sourcing.
 * **[ADR 003: Passport Ledger](adr/003-passport-hash-chain-in-postgres.md)** — PostgreSQL Append-Only SHA-256 Hash Chains vs. Blockchain tooling.
+* **[ADR 004: Database Structure Optimizations](adr/004-database-structure-optimizations.md)** — Composite indexes, domain CHECKs, DB-level `updated_at` trigger, and FK reconciliation (issue #32).
 
 ---
 
