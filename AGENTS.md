@@ -49,7 +49,30 @@ docker compose exec backend npm run seed   # seed 1 seller, 1 buyer, 1 authentic
 docker compose exec backend npm run test   # backend unit tests
 docker compose exec backend npm run test:e2e  # backend e2e tests
 docker compose exec frontend npm test      # frontend tests
+npm install                               # root: installs husky + lint-staged, installs hooks
+npm run lint:check                        # ESLint: backend + frontend (no --fix)
+npm run typecheck                         # tsc --noEmit: backend + frontend
+npm run format:check                      # repo-wide Prettier check
+npm run format                            # apply Prettier repo-wide
+npm test                                  # root config validation suite (node --test)
 ```
+
+## Quality Gates (enforced by git hooks + CI)
+- **Single source of truth:** root `.prettierrc.json` (semi, singleQuote,
+  trailingComma all, printWidth 80) governs BOTH `backend/` and `frontend/`.
+  `backend/.prettierrc` is deleted; do not re-add per-package Prettier configs.
+- **Pre-commit** (`.husky/pre-commit`, via husky + lint-staged): stages only —
+  backend `.ts` → `prettier --write` + `eslint --fix`; frontend `.ts/.tsx` →
+  same; `.json/.css` → `prettier --write`.
+- **Pre-push** (`.husky/pre-push`): runs `npm run typecheck` (both packages).
+- **CI** (`.github/workflows/quality-gates.yml`): fails PRs to `develop`/`master`
+  on lint/format/typecheck errors (backend + frontend matrix, plus a root
+  `tooling` job that runs the config-validation suite `scripts/quality-gates.test.mjs`).
+- After touching any tooling/config in this area, run `npm test` (root) and the
+  three per-package checks so the gate stays green.
+- Exception note: "Do Not: Add CI/Kubernetes/cloud infra" is waived ONLY for the
+  minimal quality-gates workflow above (requested by issue #72). No Kubernetes
+  or cloud provisioning.
 
 ## Env / Secrets
 - `PASSPORT_SIGNER_PRIVATE_KEY` — required for passport signing (static keypair)
@@ -65,6 +88,13 @@ docker compose exec frontend npm test      # frontend tests
 - Docker must be running before tests that hit the API
 - Integration tests use Supertest against the NestJS app; no browser needed
 - Seed script must run before e2e tests that depend on demo data
+- **Isolated compose runs**: never disturb the running `allchrono` stack. Use a
+  distinct project name (`-p allchrono-dev<N>`) and non-default host ports via
+  the env vars (`HOST_PORT_DB=5435 HOST_PORT_BACKEND=3104 HOST_PORT_FRONTEND=3105`),
+  then `docker compose -p allchrono-dev<N> down -v` when done. If you must
+  override more than ports, use a fully standalone override
+  (`docker-compose.dev<N>.yml`) and delete it after teardown (layered compose
+  port overrides append, so never rely on a merge override for ports).
 
 ## Hard Invariants
 - At most one non-terminal Trade per watch (partial unique index + application check)
