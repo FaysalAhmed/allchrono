@@ -21,11 +21,7 @@ describe('api client', () => {
     jest.restoreAllMocks();
   });
 
-  function mockFetch(response: {
-    ok: boolean;
-    status: number;
-    json: unknown;
-  }) {
+  function mockFetch(response: { ok: boolean; status: number; json: unknown }) {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: response.ok,
       status: response.status,
@@ -145,11 +141,7 @@ describe('api client auth', () => {
     jest.restoreAllMocks();
   });
 
-  function mockFetch(response: {
-    ok: boolean;
-    status: number;
-    json: unknown;
-  }) {
+  function mockFetch(response: { ok: boolean; status: number; json: unknown }) {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: response.ok,
       status: response.status,

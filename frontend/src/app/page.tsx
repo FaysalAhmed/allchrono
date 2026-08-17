@@ -67,7 +67,9 @@ export default async function CataloguePage({
           href={paginationHref(meta.page - 1)}
           aria-disabled={!meta.hasPrev}
           className={`rounded-md border border-slate-200 bg-white px-4 py-2 ${
-            meta.hasPrev ? 'text-slate-700 hover:border-brand-500' : 'cursor-not-allowed text-slate-300'
+            meta.hasPrev
+              ? 'text-slate-700 hover:border-brand-500'
+              : 'cursor-not-allowed text-slate-300'
           }`}
         >
           Previous
@@ -79,7 +81,9 @@ export default async function CataloguePage({
           href={paginationHref(meta.page + 1)}
           aria-disabled={!meta.hasNext}
           className={`rounded-md border border-slate-200 bg-white px-4 py-2 ${
-            meta.hasNext ? 'text-slate-700 hover:border-brand-500' : 'cursor-not-allowed text-slate-300'
+            meta.hasNext
+              ? 'text-slate-700 hover:border-brand-500'
+              : 'cursor-not-allowed text-slate-300'
           }`}
         >
           Next

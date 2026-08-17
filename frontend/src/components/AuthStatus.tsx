@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError, getAuthToken, clearStoredToken, onAuthChange } from '@/lib/api';
+import {
+  api,
+  ApiError,
+  getAuthToken,
+  clearStoredToken,
+  onAuthChange,
+} from '@/lib/api';
 import type { AuthUser } from '@/lib/api';
 
 export function AuthStatus() {

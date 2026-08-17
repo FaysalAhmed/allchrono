@@ -16,13 +16,9 @@ function formatRemaining(ms: number): string {
   return parts.join(' ');
 }
 
-export default function DisputeCountdown({
-  deadline,
-}: {
-  deadline: string;
-}) {
-  const [remaining, setRemaining] = useState(() =>
-    new Date(deadline).getTime() - Date.now(),
+export default function DisputeCountdown({ deadline }: { deadline: string }) {
+  const [remaining, setRemaining] = useState(
+    () => new Date(deadline).getTime() - Date.now(),
   );
 
   useEffect(() => {

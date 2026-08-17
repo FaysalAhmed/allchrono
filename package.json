@@ -1,0 +1,28 @@
+{
+  "name": "allchrono",
+  "version": "1.0.0",
+  "description": "AllChrono provides trusted infrastructure for the secondary luxury watch market, featuring a regulated escrow pipeline, authentication verification, and an append-only cryptographic watch passport ledger.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "prepare": "husky"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FaysalAhmed/allchrono.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/FaysalAhmed/allchrono/issues"
+  },
+  "homepage": "https://github.com/FaysalAhmed/allchrono#readme",
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.3.0",
+    "prettier": "^3.9.6"
+  }
+}

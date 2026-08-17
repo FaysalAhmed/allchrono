@@ -7,6 +7,11 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 
 jest.setTimeout(30000);
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __tradeId: string;
+}
+
 describe('Trade lifecycle (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -190,11 +195,11 @@ describe('Trade lifecycle (e2e)', () => {
     expect(res.body.data.netPayout).toBeUndefined();
 
     const tradeId = res.body.data.id;
-    (global as any).__tradeId = tradeId;
+    global.__tradeId = tradeId;
   });
 
   it('POST /trades/:id/submit-for-auth moves to PENDING_AUTH', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/submit-for-auth`)
       .set('Authorization', `Bearer ${sellerToken}`)
@@ -204,7 +209,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/authentication-verdict PASS moves to AUTH_PASSED', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/authentication-verdict`)
       .set('Authorization', `Bearer ${authenticatorToken}`)
@@ -217,7 +222,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/fund-escrow moves to ESCROW_FUNDED', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/fund-escrow`)
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -231,7 +236,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/fund-escrow is idempotent on same key + body', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/fund-escrow`)
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -243,7 +248,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/fund-escrow returns 409 on same key + different body', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     await request(app.getHttpServer())
       .post(`/trades/${tradeId}/fund-escrow`)
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -253,7 +258,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/mark-shipped moves to SHIPPED', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/mark-shipped`)
       .set('Authorization', `Bearer ${sellerToken}`)
@@ -266,7 +271,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/mark-delivered moves to DELIVERED', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/mark-delivered`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -278,7 +283,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('POST /trades/:id/release moves to RELEASED', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .post(`/trades/${tradeId}/release`)
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -289,7 +294,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('GET /trades/:id returns seller projection with net payout and commission', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .get(`/trades/${tradeId}`)
       .set('Authorization', `Bearer ${sellerToken}`)
@@ -303,7 +308,7 @@ describe('Trade lifecycle (e2e)', () => {
   });
 
   it('GET /trades/:id returns buyer projection with funded amount and dispute deadline', async () => {
-    const tradeId = (global as any).__tradeId;
+    const tradeId = global.__tradeId;
     const res = await request(app.getHttpServer())
       .get(`/trades/${tradeId}`)
       .set('Authorization', `Bearer ${buyerToken}`)

@@ -25,9 +25,7 @@ describe('WatchCard', () => {
 
     expect(screen.getByText('Rolex')).toBeInTheDocument();
     expect(screen.getByText('Submariner')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Ref REF-001 · EXCELLENT/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Ref REF-001 · EXCELLENT/)).toBeInTheDocument();
     expect(screen.getByText('$12,500')).toBeInTheDocument();
     expect(screen.getByText('Available')).toBeInTheDocument();
   });
@@ -35,6 +33,9 @@ describe('WatchCard', () => {
   it('links to the watch detail page', () => {
     render(<WatchCard watch={watch} />);
 
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/watches/watch-1');
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '/watches/watch-1',
+    );
   });
 });

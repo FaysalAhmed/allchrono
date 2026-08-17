@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+.next
+out
+coverage
+frontend/next-env.d.ts
+backend/prisma/client
+backend/prisma/migrations
+*.md
+package-lock.json

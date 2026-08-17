@@ -46,9 +46,7 @@ describe('PostPurchaseView', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-10T12:00:00.000Z'));
     try {
-      render(
-        <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
-      );
+      render(<PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />);
       expect(screen.getByText(/Dispute window closes in/)).toBeInTheDocument();
     } finally {
       jest.useRealTimers();
@@ -59,12 +57,8 @@ describe('PostPurchaseView', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-02-01T00:00:00.000Z'));
     try {
-      render(
-        <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
-      );
-      expect(
-        screen.getByText('Dispute window has closed'),
-      ).toBeInTheDocument();
+      render(<PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />);
+      expect(screen.getByText('Dispute window has closed')).toBeInTheDocument();
     } finally {
       jest.useRealTimers();
     }
@@ -72,13 +66,14 @@ describe('PostPurchaseView', () => {
 
   it('releases the trade to the seller', async () => {
     jest.spyOn(api, 'release').mockResolvedValue(
-      makeTrade({ state: 'RELEASED', releasedAt: '2026-01-10T00:00:00.000Z' }),
+      makeTrade({
+        state: 'RELEASED',
+        releasedAt: '2026-01-10T00:00:00.000Z',
+      }),
     );
     const user = userEvent.setup();
 
-    render(
-      <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
-    );
+    render(<PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />);
 
     await user.click(screen.getByRole('button', { name: 'Release to seller' }));
 
@@ -89,14 +84,14 @@ describe('PostPurchaseView', () => {
   });
 
   it('raises a dispute with a reason', async () => {
-    jest.spyOn(api, 'dispute').mockResolvedValue(
-      makeTrade({ state: 'DISPUTED', disputeReason: 'not as described' }),
-    );
+    jest
+      .spyOn(api, 'dispute')
+      .mockResolvedValue(
+        makeTrade({ state: 'DISPUTED', disputeReason: 'not as described' }),
+      );
     const user = userEvent.setup();
 
-    render(
-      <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
-    );
+    render(<PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />);
 
     await user.type(
       screen.getByLabelText('Dispute reason'),
@@ -116,15 +111,13 @@ describe('PostPurchaseView', () => {
     jest.spyOn(api, 'dispute');
     const user = userEvent.setup();
 
-    render(
-      <PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />,
-    );
+    render(<PostPurchaseView trade={makeTrade()} onUpdated={onUpdated} />);
 
     await user.click(screen.getByRole('button', { name: 'Raise dispute' }));
 
-    expect(
-      screen.getByRole('alert'),
-    ).toHaveTextContent('Enter a reason for the dispute.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter a reason for the dispute.',
+    );
     expect(api.dispute).not.toHaveBeenCalled();
   });
 
@@ -144,9 +137,9 @@ describe('PostPurchaseView', () => {
   });
 
   it('refunds the escrow before shipment from ESCROW_FUNDED', async () => {
-    jest.spyOn(api, 'refundPreShip').mockResolvedValue(
-      makeTrade({ state: 'REFUNDED_PRE_SHIP' }),
-    );
+    jest
+      .spyOn(api, 'refundPreShip')
+      .mockResolvedValue(makeTrade({ state: 'REFUNDED_PRE_SHIP' }));
     const user = userEvent.setup();
 
     render(
@@ -214,9 +207,9 @@ describe('PostPurchaseView', () => {
   });
 
   it('lets the buyer release a disputed trade', async () => {
-    jest.spyOn(api, 'release').mockResolvedValue(
-      makeTrade({ state: 'RELEASED' }),
-    );
+    jest
+      .spyOn(api, 'release')
+      .mockResolvedValue(makeTrade({ state: 'RELEASED' }));
     const user = userEvent.setup();
 
     render(

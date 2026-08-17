@@ -68,7 +68,12 @@ export default function CreateListingPage() {
       askingPrice: parseFloat(askingPrice),
       condition,
       serialNumber: serialNumber.trim(),
-      photos: photos.length > 0 ? photos : ['https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800'],
+      photos:
+        photos.length > 0
+          ? photos
+          : [
+              'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800',
+            ],
     };
 
     // Optimistic UI state trigger
@@ -96,9 +101,12 @@ export default function CreateListingPage() {
     <div className="mx-auto max-w-2xl">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Create Watch Listing</h1>
+          <h1 className="text-xl font-bold text-slate-900">
+            Create Watch Listing
+          </h1>
           <p className="text-xs text-slate-500">
-            Multi-step listing form with optimistic UI and service passport generation.
+            Multi-step listing form with optimistic UI and service passport
+            generation.
           </p>
         </div>
         <Link
@@ -111,22 +119,34 @@ export default function CreateListingPage() {
 
       {/* Step Indicator */}
       <div className="mb-8 flex items-center justify-between rounded-lg border border-slate-200 bg-white p-4 text-xs font-medium">
-        <div className={`flex items-center gap-2 ${step >= 1 ? 'text-brand-600 font-bold' : 'text-slate-400'}`}>
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 1 ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}>
+        <div
+          className={`flex items-center gap-2 ${step >= 1 ? 'text-brand-600 font-bold' : 'text-slate-400'}`}
+        >
+          <span
+            className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 1 ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}
+          >
             1
           </span>
           Watch Details
         </div>
         <div className="h-0.5 w-12 bg-slate-200" />
-        <div className={`flex items-center gap-2 ${step >= 2 ? 'text-brand-600 font-bold' : 'text-slate-400'}`}>
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 2 ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}>
+        <div
+          className={`flex items-center gap-2 ${step >= 2 ? 'text-brand-600 font-bold' : 'text-slate-400'}`}
+        >
+          <span
+            className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 2 ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}
+          >
             2
           </span>
           Pricing & Condition
         </div>
         <div className="h-0.5 w-12 bg-slate-200" />
-        <div className={`flex items-center gap-2 ${step >= 3 ? 'text-brand-600 font-bold' : 'text-slate-400'}`}>
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 3 ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}>
+        <div
+          className={`flex items-center gap-2 ${step >= 3 ? 'text-brand-600 font-bold' : 'text-slate-400'}`}
+        >
+          <span
+            className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 3 ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}
+          >
             3
           </span>
           Serial & Photos
@@ -136,7 +156,9 @@ export default function CreateListingPage() {
       {/* Optimistic UI Banner */}
       {optimisticSuccess && (
         <div className="mb-6 rounded-lg bg-emerald-50 p-4 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between">
-          <span>✓ Optimistic UI: Listing submitted! Creating watch passport...</span>
+          <span>
+            ✓ Optimistic UI: Listing submitted! Creating watch passport...
+          </span>
           <span className="animate-spin text-emerald-600">&bull;</span>
         </div>
       )}
@@ -223,7 +245,8 @@ export default function CreateListingPage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Asking Price (USD Gross) <span className="text-red-500">*</span>
+                  Asking Price (USD Gross){' '}
+                  <span className="text-red-500">*</span>
                 </label>
                 <div className="relative mt-1 rounded-md shadow-sm">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 text-sm">
@@ -241,7 +264,8 @@ export default function CreateListingPage() {
                 </div>
                 {askingPrice && !isNaN(parseFloat(askingPrice)) && (
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Net payout after 7% commission (${(parseFloat(askingPrice) * 0.07).toFixed(2)}):{' '}
+                    Net payout after 7% commission ($
+                    {(parseFloat(askingPrice) * 0.07).toFixed(2)}):{' '}
                     <span className="font-semibold text-emerald-600">
                       ${(parseFloat(askingPrice) * 0.93).toFixed(2)}
                     </span>
@@ -307,7 +331,8 @@ export default function CreateListingPage() {
                   className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 font-mono"
                 />
                 <p className="mt-1 text-[11px] text-slate-500">
-                  The serial fingerprint creates the append-only cryptographic Passport.
+                  The serial fingerprint creates the append-only cryptographic
+                  Passport.
                 </p>
               </div>
 
@@ -336,7 +361,9 @@ export default function CreateListingPage() {
                   disabled={submitting}
                   className="rounded-md bg-emerald-600 px-6 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {submitting ? 'Creating Listing...' : 'Publish Listing & Passport'}
+                  {submitting
+                    ? 'Creating Listing...'
+                    : 'Publish Listing & Passport'}
                 </button>
               </div>
             </div>

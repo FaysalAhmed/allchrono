@@ -20,7 +20,8 @@ export default function Header() {
 
   const roles = user?.roles ?? [];
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
-  const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
+  const isAuthenticator =
+    roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
 
   return (
     <header className="border-b border-slate-200 bg-white">

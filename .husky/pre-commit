@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# ── lint-staged: ESLint + Prettier on staged files (root-level config) ─────
+npx lint-staged
+if [ $? -ne 0 ]; then echo "❌ lint-staged failed (eslint / prettier)"; exit 1; fi
+
+# ── TypeScript type-check across both projects ─────────────────────────────
+cd backend && npx tsc --noEmit -p tsconfig.json
+if [ $? -ne 0 ]; then echo "❌ backend type-check failed"; exit 1; fi
+
+cd ../frontend && npx tsc --noEmit -p tsconfig.json
+if [ $? -ne 0 ]; then echo "❌ frontend type-check failed"; exit 1; fi

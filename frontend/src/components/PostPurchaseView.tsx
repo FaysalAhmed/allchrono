@@ -77,7 +77,9 @@ export default function PostPurchaseView({
       setError('Enter a reason for the dispute.');
       return;
     }
-    void runAction('dispute', () => api.dispute(trade.id, disputeReason.trim()));
+    void runAction('dispute', () =>
+      api.dispute(trade.id, disputeReason.trim()),
+    );
   }
 
   const requestRefund = () =>
@@ -129,7 +131,9 @@ export default function PostPurchaseView({
           {trade.trackingNumber && (
             <div>
               <dt className="text-slate-500">Tracking</dt>
-              <dd className="font-mono text-slate-900">{trade.trackingNumber}</dd>
+              <dd className="font-mono text-slate-900">
+                {trade.trackingNumber}
+              </dd>
             </div>
           )}
           {trade.shippedAt && (

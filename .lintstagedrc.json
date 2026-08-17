@@ -1,0 +1,6 @@
+{
+  "backend/src/**/*.ts": ["eslint --fix --max-warnings 0", "prettier --write"],
+  "backend/test/**/*.ts": ["eslint --fix --max-warnings 0", "prettier --write"],
+  "frontend/src/**/*.{ts,tsx}": ["eslint --fix --max-warnings 0", "prettier --write"],
+  "frontend/src/**/*.{json,css}": ["prettier --write"]
+}

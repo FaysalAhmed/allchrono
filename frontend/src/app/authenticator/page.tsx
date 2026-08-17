@@ -12,7 +12,10 @@ function AuthenticatorDashboard() {
   const [notes, setNotes] = useState('');
   const [photoHashes, setPhotoHashes] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const fetchTrades = async () => {
     try {
@@ -66,14 +69,17 @@ function AuthenticatorDashboard() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to record verdict.',
+        message:
+          err instanceof Error ? err.message : 'Failed to record verdict.',
       });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const pendingTrades = (trades || []).filter((t) => t?.state === 'PENDING_AUTH');
+  const pendingTrades = (trades || []).filter(
+    (t) => t?.state === 'PENDING_AUTH',
+  );
   const otherTrades = (trades || []).filter((t) => t?.state !== 'PENDING_AUTH');
 
   return (
@@ -83,7 +89,8 @@ function AuthenticatorDashboard() {
           Authenticator Console
         </h1>
         <p className="mt-1 text-slate-600">
-          Inspect pending timepieces and record cryptographic authentication verdicts.
+          Inspect pending timepieces and record cryptographic authentication
+          verdicts.
         </p>
       </div>
 
@@ -132,11 +139,14 @@ function AuthenticatorDashboard() {
                         </span>
                       </div>
                       <h3 className="font-medium text-slate-900">
-                        {trade.watch ? `${trade.watch.brand} ${trade.watch.model}` : 'Watch Inspection'}
+                        {trade.watch
+                          ? `${trade.watch.brand} ${trade.watch.model}`
+                          : 'Watch Inspection'}
                       </h3>
                       {trade.watch && (
                         <p className="text-xs text-slate-600">
-                          Ref: {trade.watch.referenceNumber} · Serial: {trade.watch.serialNumber}
+                          Ref: {trade.watch.referenceNumber} · Serial:{' '}
+                          {trade.watch.serialNumber}
                         </p>
                       )}
                     </div>
@@ -145,7 +155,9 @@ function AuthenticatorDashboard() {
                       type="button"
                       onClick={() => {
                         setSelectedTrade(trade);
-                        setNotes('Movement, case, and dial confirmed authentic.');
+                        setNotes(
+                          'Movement, case, and dial confirmed authentic.',
+                        );
                       }}
                       className="mt-4 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
                     >
@@ -174,16 +186,26 @@ function AuthenticatorDashboard() {
                   </button>
                 </div>
 
-                <form onSubmit={handleRecordVerdict} className="mt-4 space-y-4 text-sm">
+                <form
+                  onSubmit={handleRecordVerdict}
+                  className="mt-4 space-y-4 text-sm"
+                >
                   <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
-                    <p className="font-medium text-slate-900">Trade #{selectedTrade.id}</p>
+                    <p className="font-medium text-slate-900">
+                      Trade #{selectedTrade.id}
+                    </p>
                     {selectedTrade.watch && (
-                      <p>{selectedTrade.watch.brand} {selectedTrade.watch.model} (Serial: {selectedTrade.watch.serialNumber})</p>
+                      <p>
+                        {selectedTrade.watch.brand} {selectedTrade.watch.model}{' '}
+                        (Serial: {selectedTrade.watch.serialNumber})
+                      </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-700">Verdict</label>
+                    <label className="block font-medium text-slate-700">
+                      Verdict
+                    </label>
                     <div className="mt-1.5 flex gap-4">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
@@ -194,7 +216,9 @@ function AuthenticatorDashboard() {
                           onChange={() => setVerdict('PASS')}
                           className="text-brand-600 focus:ring-brand-500"
                         />
-                        <span className="font-semibold text-green-700">PASS (Authentic)</span>
+                        <span className="font-semibold text-green-700">
+                          PASS (Authentic)
+                        </span>
                       </label>
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
@@ -205,13 +229,17 @@ function AuthenticatorDashboard() {
                           onChange={() => setVerdict('FAIL')}
                           className="text-red-600 focus:ring-red-500"
                         />
-                        <span className="font-semibold text-red-700">FAIL (Counterfeit / Rejected)</span>
+                        <span className="font-semibold text-red-700">
+                          FAIL (Counterfeit / Rejected)
+                        </span>
                       </label>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-700">Inspection Notes</label>
+                    <label className="block font-medium text-slate-700">
+                      Inspection Notes
+                    </label>
                     <textarea
                       rows={3}
                       value={notes}
@@ -222,7 +250,9 @@ function AuthenticatorDashboard() {
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-700">Photo Hashes (Comma-separated)</label>
+                    <label className="block font-medium text-slate-700">
+                      Photo Hashes (Comma-separated)
+                    </label>
                     <input
                       type="text"
                       value={photoHashes}
@@ -260,13 +290,18 @@ function AuthenticatorDashboard() {
             </h2>
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
               {otherTrades.map((trade) => (
-                <div key={trade.id} className="flex items-center justify-between p-4 text-sm">
+                <div
+                  key={trade.id}
+                  className="flex items-center justify-between p-4 text-sm"
+                >
                   <div>
                     <span className="font-mono text-xs text-slate-400">
                       {trade.id.slice(0, 8)}...
                     </span>
                     <h4 className="font-medium text-slate-900">
-                      {trade.watch ? `${trade.watch.brand} ${trade.watch.model}` : 'Watch Inspection'}
+                      {trade.watch
+                        ? `${trade.watch.brand} ${trade.watch.model}`
+                        : 'Watch Inspection'}
                     </h4>
                   </div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">

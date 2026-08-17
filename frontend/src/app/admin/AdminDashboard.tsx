@@ -98,11 +98,7 @@ export function AdminDashboard() {
 
   const submitVerdict = (tradeId: string) =>
     runAction(tradeId, 'verdict', () =>
-      api.recordAuthVerdict(
-        tradeId,
-        verdict,
-        verdictNotes.trim() || undefined,
-      ),
+      api.recordAuthVerdict(tradeId, verdict, verdictNotes.trim() || undefined),
     );
 
   const confirmRefund = (
@@ -138,9 +134,7 @@ export function AdminDashboard() {
             <select
               value={verdict}
               onChange={(e) =>
-                setVerdict(
-                  e.target.value as 'PASS' | 'FAIL' | 'INCONCLUSIVE',
-                )
+                setVerdict(e.target.value as 'PASS' | 'FAIL' | 'INCONCLUSIVE')
               }
               className="block w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
             >
@@ -250,8 +244,9 @@ export function AdminDashboard() {
     }
   }
 
-  const activeCount = trades.filter((t) => ACTIVE_STATES.includes(t.state))
-    .length;
+  const activeCount = trades.filter((t) =>
+    ACTIVE_STATES.includes(t.state),
+  ).length;
   const disputedCount = trades.filter((t) => t.state === 'DISPUTED').length;
   const releasedCount = trades.filter((t) => t.state === 'RELEASED').length;
 
@@ -281,7 +276,10 @@ export function AdminDashboard() {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
           {error}
         </p>
       )}

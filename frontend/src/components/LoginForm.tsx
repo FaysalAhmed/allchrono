@@ -46,7 +46,9 @@ export default function LoginForm({ next }: { next?: string }) {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div className="text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Sign in to AllChrono</h1>
+        <h1 className="text-2xl font-bold text-slate-900">
+          Sign in to AllChrono
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           Enter your registered email address and password to sign in.
         </p>
@@ -93,7 +95,10 @@ export default function LoginForm({ next }: { next?: string }) {
           </div>
 
           {error && (
-            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p
+              role="alert"
+              className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
               {error}
             </p>
           )}

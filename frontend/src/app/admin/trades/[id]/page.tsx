@@ -220,7 +220,9 @@ export default function AdminTradeDetailPage({
                 }
                 className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
-                {busy === 'submit' ? 'Submitting…' : 'Submit for Authentication'}
+                {busy === 'submit'
+                  ? 'Submitting…'
+                  : 'Submit for Authentication'}
               </button>
             </div>
           )}
@@ -305,7 +307,8 @@ export default function AdminTradeDetailPage({
                 </p>
                 {trade.shipmentSlaDeadline && (
                   <p className="mt-1 font-mono text-[11px]">
-                    Shipment SLA: <SlaCountdown deadline={trade.shipmentSlaDeadline} />
+                    Shipment SLA:{' '}
+                    <SlaCountdown deadline={trade.shipmentSlaDeadline} />
                   </p>
                 )}
               </div>
@@ -382,7 +385,9 @@ export default function AdminTradeDetailPage({
             state === 'EXPIRED' ||
             state === 'CANCELLED' ||
             state === 'LOST_IN_TRANSIT') && (
-            <p className="text-slate-600 italic">Terminal state — no actions.</p>
+            <p className="text-slate-600 italic">
+              Terminal state — no actions.
+            </p>
           )}
         </div>
       </div>
