@@ -8,6 +8,7 @@ import { PassportModule } from './passport/passport.module';
 import { AuthenticationModule } from './authentication/authentication.module';
 import { EscrowModule } from './escrow/escrow.module';
 import { IdentityModule } from './identity/identity.module';
+import { DealersModule } from './dealers/dealers.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 
@@ -23,6 +24,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     AuthenticationModule,
     EscrowModule,
     IdentityModule,
+    DealersModule,
   ],
   providers: [
     { provide: APP_GUARD, useExisting: JwtAuthGuard },

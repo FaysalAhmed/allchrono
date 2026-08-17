@@ -15,6 +15,8 @@ model User {
   lastName     String
   roles        Json
   kycStatus    String   @default("PENDING")
+  location     String?
+  bio          String?
   // DB-level CHECK: users_roles_array_check requires roles to be a JSON array
   // (20260805100000_db_invariants_check_constraints).
   createdAt    DateTime @default(now())

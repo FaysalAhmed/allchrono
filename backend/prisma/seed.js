@@ -59,6 +59,8 @@ const SEED_USERS = [
     firstName: 'Amara',
     lastName: 'Okafor',
     roles: ['SELLER'],
+    location: 'New York, NY',
+    bio: 'Amara Okafor is a 15-year veteran of the luxury watch trade, specializing in Rolex and Omega timepieces. Her curated collection is backed by in-house service records and verified dealer status.',
   },
   {
     email: 'buyer@allchrono.dev',
@@ -263,6 +265,8 @@ async function main() {
           roles: user.roles,
           kycStatus: 'VERIFIED',
           passwordHash,
+          ...(user.location ? { location: user.location } : {}),
+          ...(user.bio ? { bio: user.bio } : {}),
         },
         create: {
           email: user.email,
@@ -271,6 +275,8 @@ async function main() {
           roles: user.roles,
           kycStatus: 'VERIFIED',
           passwordHash,
+          ...(user.location ? { location: user.location } : {}),
+          ...(user.bio ? { bio: user.bio } : {}),
         },
       });
     }
