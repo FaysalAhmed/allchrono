@@ -49,11 +49,24 @@ export default function NavDropdown({ label, children }: NavDropdownProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
-        className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-600"
+        className="flex items-center gap-2 rounded border border-[#EAEAEA] bg-white px-3.5 py-2 text-sm font-medium text-brand-ink transition-all hover:border-brand-emerald-deep hover:text-brand-emerald-deep shadow-sm focus:outline-none focus:ring-1 focus:ring-brand-emerald-deep"
       >
-        {label}
         <svg
-          className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
+          className="h-4 w-4 text-brand-emerald-deep"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M4 6h16M4 12h16M4 18h16"
+          />
+        </svg>
+        <span>{label}</span>
+        <svg
+          className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${open ? 'rotate-180 text-brand-emerald-deep' : ''}`}
           viewBox="0 0 20 20"
           fill="currentColor"
           aria-hidden="true"
@@ -68,7 +81,7 @@ export default function NavDropdown({ label, children }: NavDropdownProps) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-20 mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-[#EAEAEA] bg-white py-1.5 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150"
         >
           {children(close)}
         </div>
