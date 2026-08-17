@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthStatus } from './AuthStatus';
-import AdminNavLink from './AdminNavLink';
+import NavDropdown from './NavDropdown';
 import { getAuthUser, onAuthChange, AuthUser } from '@/lib/api';
 
 function HeaderSearchBar() {
@@ -74,6 +74,14 @@ export default function Header() {
   const roles = user?.roles ?? [];
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
   const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
+  const isAdmin = roles.includes('ADMIN');
+
+  const dropdownItems = [
+    { href: '/purchases', label: 'My Purchases', show: true },
+    { href: '/seller', label: 'Seller Console', show: !user || isSeller },
+    { href: '/authenticator', label: 'Authenticator Console', show: !user || isAuthenticator },
+    { href: '/admin', label: 'Admin Console', show: isAdmin },
+  ].filter((item) => item.show);
 
   return (
     <header className="sticky top-0 z-50 shadow-md">
@@ -136,31 +144,23 @@ export default function Header() {
             >
               Catalogue
             </Link>
-            {user && (
-              <Link
-                href="/purchases"
-                className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
-              >
-                My Purchases
-              </Link>
-            )}
-            {user && isSeller && (
-              <Link
-                href="/seller"
-                className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
-              >
-                Seller Console
-              </Link>
-            )}
-            {user && isAuthenticator && (
-              <Link
-                href="/authenticator"
-                className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
-              >
-                Authenticator Portal
-              </Link>
-            )}
-            <AdminNavLink />
+            <NavDropdown label="Menu">
+              {(close) => (
+                <>
+                  {dropdownItems.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      role="menuitem"
+                      onClick={close}
+                      className="block px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-brand-emerald-deep"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </>
+              )}
+            </NavDropdown>
             <AuthStatus />
           </nav>
         </div>

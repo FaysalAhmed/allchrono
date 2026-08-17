@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import WatchCard from '@/components/WatchCard';
 import { api } from '@/lib/api';
-import type { WatchStatus } from '@/lib/api';
+import type { Watch, WatchStatus } from '@/lib/api';
 
 const PAGE_SIZE = 12;
 
@@ -128,22 +128,11 @@ export default async function CataloguePage({
   };
 
   return (
-<<<<<<< HEAD
-    <div>
+    <div className="pb-16 bg-brand-canvas scroll-smooth">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <section className="mb-8">
-        <h1 className="text-3xl font-semibold text-slate-900">
-          Watch Catalogue
-        </h1>
-        <p className="mt-2 max-w-2xl text-slate-600">
-          Every listing carries an append-only service passport with an
-          independently verified hash chain.
-        </p>
-=======
-    <div className="pb-16 bg-brand-canvas scroll-smooth">
       {/* AllChrono Official Hero Header Section */}
       <section className="relative overflow-hidden bg-brand-emerald-deep text-white py-20 px-4 sm:px-6 lg:px-8 mb-12 shadow-xl border-b border-emerald-900/40">
         <div className="relative mx-auto max-w-5xl text-center">
@@ -200,7 +189,6 @@ export default async function CataloguePage({
             </div>
           </div>
         </div>
->>>>>>> origin/develop
       </section>
 
       {/* Main Catalogue Container with id="catalogue" */}
