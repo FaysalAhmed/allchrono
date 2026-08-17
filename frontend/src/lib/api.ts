@@ -329,6 +329,10 @@ export const api = {
     );
   },
 
+  getWatchBrands(): Promise<string[]> {
+    return request<string[]>('/watches/brands');
+  },
+
   getWatch(id: string): Promise<Watch> {
     return request<Watch>(`/watches/${encodeURIComponent(id)}`);
   },

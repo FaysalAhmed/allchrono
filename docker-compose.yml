@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: allchrono
       POSTGRES_DB: allchrono
     ports:
-      - "5432:5432"
+      - "${HOST_PORT_DB:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
       dockerfile: Dockerfile
     restart: always
     ports:
-      - "3001:3001"
+      - "${HOST_PORT_BACKEND:-3001}:3001"
     environment:
       DATABASE_URL: postgresql://allchrono:allchrono@postgres:5432/allchrono
       DATABASE_HOST: postgres
@@ -47,18 +47,17 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       # Public URL baked into the client bundle at build time (the browser
-      # reaches the backend via the host-published port 3001).
+      # reaches the backend via the host-published port).
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:3001
+        NEXT_PUBLIC_API_URL: http://localhost:${HOST_PORT_BACKEND:-3001}
     restart: always
     ports:
-      - "3000:3000"
+      - "${HOST_PORT_FRONTEND:-3000}:3000"
     environment:
       # Server-side RSC fetches reach the backend via the compose network.
       API_URL: http://backend:3001
-      # Browser-side fetches use the host-published port (also set via the
-      # NEXT_PUBLIC_API_URL build arg above so it is baked into the bundle).
-      NEXT_PUBLIC_API_URL: http://localhost:3001
+      # Browser-side fetches use the host-published port.
+      NEXT_PUBLIC_API_URL: http://localhost:${HOST_PORT_BACKEND:-3001}
 
 volumes:
   postgres_data:

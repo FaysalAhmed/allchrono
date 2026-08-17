@@ -66,6 +66,18 @@ export class WatchesController {
   }
 
   @Public()
+  @Get('brands')
+  @ApiOperation({
+    summary: 'Get distinct watch brands (public)',
+    description:
+      'Returns unique available watch brand names for filter pills.',
+  })
+  @ApiOkResponse({ type: [String] })
+  async getBrands() {
+    return this.watchesService.getBrands();
+  }
+
+  @Public()
   @Get(':id')
   @ApiOperation({
     summary: 'Get a watch (public)',

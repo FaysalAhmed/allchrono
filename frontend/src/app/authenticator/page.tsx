@@ -77,7 +77,7 @@ function AuthenticatorDashboard() {
   const otherTrades = (trades || []).filter((t) => t?.state !== 'PENDING_AUTH');
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
       <div>
         <h1 className="text-3xl font-semibold text-slate-900">
           Authenticator Console
