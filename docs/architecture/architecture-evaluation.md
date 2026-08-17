@@ -71,7 +71,7 @@ Feature modules (`TradingModule`, `EscrowModule`, `PassportModule`, `WatchesModu
 
 ## 🌐 3. Next.js Application Architecture
 
-The frontend leverages modern Next.js 14+ App Router practices for performance, caching, and server-side rendering.
+The frontend leverages modern Next.js 16+ App Router practices for performance, caching, and server-side rendering.
 
 ### 3.1 App Router & RSC vs Client Boundaries
 * **React Server Components (RSC)**: Public browsing and watch detail routes ([`app/watches/[id]/page.tsx`](file:///home/faysal/projects/allchrono/allchrono-sa/allchrono/frontend/src/app/watches/%5Bid%5D/page.tsx)) fetch data directly on the server, producing lean HTML payloads and zero client-side JavaScript bundle overhead for static views.

@@ -1,19 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import type { Trade } from '@/lib/api';
 import FundEscrowForm from '@/components/FundEscrowForm';
 import PostPurchaseView from '@/components/PostPurchaseView';
 
-export default function CheckoutPage({
-  params,
-}: {
-  params: { tradeId: string };
-}) {
+export default function CheckoutPage() {
   const router = useRouter();
-  const { tradeId } = params;
+  const { tradeId } = useParams<{ tradeId: string }>();
 
   const [trade, setTrade] = useState<Trade | null>(null);
   const [error, setError] = useState<string | null>(null);

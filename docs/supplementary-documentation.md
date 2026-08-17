@@ -293,7 +293,7 @@ flowchart TD
 ## 4. Software Architecture Document (SAD)
 
 ### 4.1 Architecture Overview
-AllChrono is built on a modular monolith backend architecture using **NestJS** and **Prisma ORM**, coupled with a **Next.js 14+ App Router** frontend.
+AllChrono is built on a modular monolith backend architecture using **NestJS** and **Prisma ORM**, coupled with a **Next.js 16+ App Router** frontend.
 
 ### 4.2 Bounded Contexts & Module Ownership
 * `trading`: Trade aggregate root, state machine transitions, 7% gross commission, net payout calculation.
@@ -389,6 +389,6 @@ Each method on the `Trade` aggregate root validates state transitions via `Trade
 * [x] Role-masked trade projections (`formatTradeProjection`)
 * [x] Escrow idempotency key SHA-256 header processing
 * [x] Passport SHA-256 canonical hash chain verification on read
-* [x] Next.js 14+ App Router Seller Console (Surface A) & Buyer Checkout (Surface B)
+* [x] Next.js 16+ App Router Seller Console (Surface A) & Buyer Checkout (Surface B)
 * [x] Automated unit test suite (16 test suites, 149 passing tests)
 * [x] Single-command Docker Compose stack & demo seed script

@@ -21,11 +21,12 @@ function catalogueUrl(page: number, status?: WatchStatus): string {
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: { page?: string; status?: string };
+  searchParams: Promise<{ page?: string; status?: string }>;
 }): Promise<Metadata> {
-  const page = Math.max(1, Number(searchParams.page) || 1);
-  const status = VALID_STATUSES.includes(searchParams.status as WatchStatus)
-    ? (searchParams.status as WatchStatus)
+  const { page: pageParam, status: statusParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const status = VALID_STATUSES.includes(statusParam as WatchStatus)
+    ? (statusParam as WatchStatus)
     : undefined;
 
   const canonical = catalogueUrl(page, status);
@@ -49,13 +50,14 @@ export async function generateMetadata({
 export default async function CataloguePage({
   searchParams,
 }: {
-  searchParams: { page?: string; status?: string; q?: string };
+  searchParams: Promise<{ page?: string; status?: string; q?: string }>;
 }) {
-  const page = Math.max(1, Number(searchParams.page) || 1);
-  const status = VALID_STATUSES.includes(searchParams.status as WatchStatus)
-    ? (searchParams.status as WatchStatus)
+  const { page: pageParam, status: statusParam, q: qParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const status = VALID_STATUSES.includes(statusParam as WatchStatus)
+    ? (statusParam as WatchStatus)
     : undefined;
-  const searchQuery = searchParams.q?.trim() || '';
+  const searchQuery = qParam?.trim() || '';
 
   // Fetch page data and lightweight distinct brands list from backend endpoint
   const [{ data: rawData, meta }, availableBrands] = await Promise.all([
