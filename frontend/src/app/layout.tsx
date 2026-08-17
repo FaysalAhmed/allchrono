@@ -4,12 +4,17 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
   title: {
     default: 'AllChrono | Chrono24 Luxury Watch Marketplace & Escrow Protocol',
     template: '%s | AllChrono',
   },
   description:
     'Buy and sell authenticated luxury watches with escrow-backed trades, 7% commission structure, and an append-only SHA-256 service passport.',
+  openGraph: {
+    siteName: 'AllChrono',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({
