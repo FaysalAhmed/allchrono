@@ -110,7 +110,6 @@ export default async function WatchDetailPage({
           <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm group">
             <WatchImage
               src={watch.photos?.[0]}
->>>>>>> origin/develop
               alt={`${watch.brand} ${watch.model}`}
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
