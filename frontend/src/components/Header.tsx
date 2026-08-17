@@ -77,10 +77,10 @@ export default function Header() {
   const isAdmin = roles.includes('ADMIN');
 
   const dropdownItems = [
-    { href: '/purchases', label: 'My Purchases', show: true },
-    { href: '/seller', label: 'Seller Console', show: !user || isSeller },
-    { href: '/authenticator', label: 'Authenticator Console', show: !user || isAuthenticator },
-    { href: '/admin', label: 'Admin Console', show: isAdmin },
+    { href: '/purchases', label: 'My Purchases', show: !!user },
+    { href: '/seller', label: 'Seller Console', show: !!user && isSeller },
+    { href: '/authenticator', label: 'Authenticator Console', show: !!user && isAuthenticator },
+    { href: '/admin', label: 'Admin Console', show: !!user && isAdmin },
   ].filter((item) => item.show);
 
   return (
@@ -144,23 +144,25 @@ export default function Header() {
             >
               Catalogue
             </Link>
-            <NavDropdown label="Menu">
-              {(close) => (
-                <>
-                  {dropdownItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      role="menuitem"
-                      onClick={close}
-                      className="block px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-brand-emerald-deep"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </>
-              )}
-            </NavDropdown>
+            {user && dropdownItems.length > 0 && (
+              <NavDropdown label="Menu">
+                {(close) => (
+                  <>
+                    {dropdownItems.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        role="menuitem"
+                        onClick={close}
+                        className="block px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-brand-emerald-deep"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </>
+                )}
+              </NavDropdown>
+            )}
             <AuthStatus />
           </nav>
         </div>
