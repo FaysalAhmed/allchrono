@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Header from './Header';
 import { getAuthUser } from '../lib/api';
 
@@ -24,17 +24,40 @@ describe('Header Component', () => {
     expect(screen.queryByText('Menu')).not.toBeInTheDocument();
   });
 
-  it('renders Menu dropdown when a user is signed in', () => {
+  it('renders My Purchases in Menu dropdown for user with BUYER role', () => {
     (getAuthUser as jest.Mock).mockReturnValue({
       id: 'usr_1',
       name: 'Theo Moreau',
       email: 'theo@example.com',
-      roles: ['SELLER', 'ADMIN'],
+      roles: ['BUYER'],
     });
 
     render(<Header />);
 
     expect(screen.getByText('Catalogue')).toBeInTheDocument();
     expect(screen.getByText('Menu')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Menu'));
+
+    expect(screen.getByText('My Purchases')).toBeInTheDocument();
+    expect(screen.queryByText('Seller Console')).not.toBeInTheDocument();
+  });
+
+  it('does not render My Purchases in Menu dropdown for user with pure SELLER role', () => {
+    (getAuthUser as jest.Mock).mockReturnValue({
+      id: 'usr_2',
+      name: 'Seller User',
+      email: 'seller@example.com',
+      roles: ['SELLER'],
+    });
+
+    render(<Header />);
+
+    expect(screen.getByText('Menu')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Menu'));
+
+    expect(screen.getByText('Seller Console')).toBeInTheDocument();
+    expect(screen.queryByText('My Purchases')).not.toBeInTheDocument();
   });
 });

@@ -72,12 +72,13 @@ export default function Header() {
   }, [syncUser]);
 
   const roles = user?.roles ?? [];
+  const isBuyer = roles.includes('BUYER') || roles.includes('ADMIN');
   const isSeller = roles.includes('SELLER') || roles.includes('ADMIN');
   const isAuthenticator = roles.includes('AUTHENTICATOR') || roles.includes('ADMIN');
   const isAdmin = roles.includes('ADMIN');
 
   const dropdownItems = [
-    { href: '/purchases', label: 'My Purchases', show: !!user },
+    { href: '/purchases', label: 'My Purchases', show: !!user && isBuyer },
     { href: '/seller', label: 'Seller Console', show: !!user && isSeller },
     { href: '/authenticator', label: 'Authenticator Console', show: !!user && isAuthenticator },
     { href: '/admin', label: 'Admin Console', show: !!user && isAdmin },
