@@ -12,6 +12,7 @@ import { TradeApplicationService } from '../trading/trade-application.service';
 import { EscrowService } from './escrow.service';
 import { canonicalHash } from './idempotency.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { OutboxService } from '../events/outbox.service';
 
 describe('EscrowService', () => {
   let service: EscrowService;
@@ -101,6 +102,7 @@ describe('EscrowService', () => {
         TradeApplicationService,
         { provide: PrismaService, useValue: prisma },
         { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: OutboxService, useValue: { createEvent: jest.fn() } },
       ],
     }).compile();
 
