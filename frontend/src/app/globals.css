@@ -60,3 +60,43 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #042f24;
 }
+
+/* Image Magnifier Lens */
+.magnifier-lens {
+  border: 2px solid rgba(197, 160, 89, 0.5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 4px 16px rgba(0, 0, 0, 0.2);
+  transition: opacity 150ms ease-in-out;
+}
+
+/* Lightbox Theme Overrides */
+.yarl__container {
+  --yarl__color_backdrop: rgba(0, 0, 0, 0.92);
+}
+
+.yarl__button:hover {
+  background-color: rgba(197, 160, 89, 0.15) !important;
+}
+
+.yarl__thumbnails_thumbnail--selected {
+  border-color: #c5a059 !important;
+  box-shadow: 0 0 0 2px rgba(197, 160, 89, 0.3);
+}
+
+.yarl__thumbnails_thumbnail:hover:not(.yarl__thumbnails_thumbnail--selected) {
+  border-color: #94a3b8;
+}
+
+/* Thumbnail strip scrollbar */
+.scrollbar-thin::-webkit-scrollbar {
+  height: 4px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 2px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #042f24;
+}
