@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import WatchImage from '@/components/WatchImage';
+import WatchImageGallery from '@/components/WatchImageGallery';
 import { notFound } from 'next/navigation';
 import { formatPrice } from '@/components/WatchCard';
 import BuyButton from '@/components/BuyButton';
@@ -106,24 +106,13 @@ export default async function WatchDetailPage({
       {/* Main Grid: Gallery Left, Pricing & Purchase Right */}
       <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] mb-12">
         {/* Left Column: Photo Gallery & Badges */}
-        <section className="space-y-4">
-          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded border border-[#EAEAEA] bg-brand-paper shadow-sm group">
-            <WatchImage
-              src={watch.photos?.[0]}
-              alt={`${watch.brand} ${watch.model}`}
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-            
-            {/* Authenticated Passport Badge */}
-            {watch.passport && (
-              <div className="absolute top-4 left-4 flex items-center gap-1.5 rounded bg-brand-emerald-deep px-3 py-1.5 text-xs font-semibold text-brand-gold border border-brand-gold-muted/40 shadow-md font-mono">
-                <span className="h-2 w-2 rounded-full bg-brand-gold animate-pulse"></span>
-                <span>AUTHENTICATED PASSPORT</span>
-              </div>
-            )}
-          </div>
+        <section>
+          <WatchImageGallery
+            photos={watch.photos ?? []}
+            brand={watch.brand}
+            model={watch.model}
+            passport={!!watch.passport}
+          />
         </section>
 
         {/* Right Column: Title, Pricing & Buyer Protection Card */}
