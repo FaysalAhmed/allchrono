@@ -181,17 +181,20 @@ export default async function WatchDetailPage({
 
             {/* Seller Info Card */}
             <div className="pt-3 border-t border-[#EAEAEA] flex items-center justify-between text-xs font-sans text-brand-stone">
-              <div className="flex items-center gap-2">
+              <Link
+                href={`/dealers/${watch.seller.id}`}
+                className="flex items-center gap-2 group/seller"
+              >
                 <div className="h-7 w-7 rounded-full bg-brand-emerald-deep text-brand-gold flex items-center justify-center font-bold font-serif">
                   {watch.seller.firstName?.[0] ?? 'S'}
                 </div>
                 <div>
-                  <span className="font-semibold text-brand-emerald-deep block">
+                  <span className="font-semibold text-brand-emerald-deep block group-hover/seller:underline">
                     {watch.seller.firstName} {watch.seller.lastName}
                   </span>
-                  <span className="text-[10px] text-emerald-700 font-medium">Verified Dealer · Active SLA</span>
+                  <span className="text-[10px] text-emerald-700 font-medium">Verified Dealer · View Profile</span>
                 </div>
-              </div>
+              </Link>
               <span className="font-mono text-[11px] text-brand-gold-muted bg-brand-paper px-2 py-1 rounded">
                 48h Dispatch Guarantee
               </span>

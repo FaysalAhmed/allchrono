@@ -148,6 +148,63 @@ export interface Trade {
 
 export type SellerTradeProjection = Trade;
 
+export interface DealerListItem {
+  id: string;
+  firstName: string;
+  lastName: string;
+  location: string | null;
+  bio: string | null;
+  kycStatus: string;
+  createdAt: string;
+  watchCount: number;
+}
+
+export interface DealerListResponse {
+  data: DealerListItem[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+  };
+}
+
+export interface DealerListParams {
+  page?: number;
+  limit?: number;
+  location?: string;
+  kycStatus?: string;
+}
+
+export interface DealerDetailWatch {
+  id: string;
+  slug: string;
+  referenceNumber: string;
+  brand: string;
+  model: string;
+  askingPrice: number;
+  condition: string;
+  photos: string[];
+  serialNumber: string;
+  createdAt: string;
+  updatedAt: string;
+  seller: { id: string; firstName: string; lastName: string };
+  passport: { id: string; serialNumber: string } | null;
+  status: WatchStatus;
+  available: boolean;
+}
+
+export interface DealerDetail extends DealerListItem {
+  watches: DealerDetailWatch[];
+  stats: {
+    totalTrades: number;
+    shippedTrades: number;
+    slaComplianceRate: number | null;
+  };
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -473,5 +530,22 @@ export const api = {
     return request<PassportResponse>(
       `/passport/by-serial/${encodeURIComponent(serial)}`,
     );
+  },
+
+  listDealers(params: DealerListParams = {}): Promise<DealerListResponse> {
+    const query = new URLSearchParams();
+    if (params.page) query.set('page', String(params.page));
+    if (params.limit) query.set('limit', String(params.limit));
+    if (params.location) query.set('location', params.location);
+    if (params.kycStatus) query.set('kycStatus', params.kycStatus);
+
+    const queryString = query.toString();
+    return request<DealerListResponse>(
+      `/dealers${queryString ? `?${queryString}` : ''}`,
+    );
+  },
+
+  getDealer(id: string): Promise<DealerDetail> {
+    return request<DealerDetail>(`/dealers/${encodeURIComponent(id)}`);
   },
 };

@@ -145,6 +145,12 @@ export default function Header() {
             >
               Catalogue
             </Link>
+            <Link
+              href="/dealers"
+              className="text-brand-ink transition-colors hover:text-brand-emerald-deep font-medium"
+            >
+              Dealers
+            </Link>
             {user && dropdownItems.length > 0 && (
               <NavDropdown label="Menu">
                 {(close) => (
