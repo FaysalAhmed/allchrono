@@ -11,6 +11,7 @@ import { TradeState } from './enums/trade-state.enum';
 import { AuthVerdict } from './enums/auth-verdict.enum';
 import { TradeApplicationService } from './trade-application.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { OutboxService } from '../events/outbox.service';
 
 describe('TradingService', () => {
   let service: TradingService;
@@ -92,6 +93,7 @@ describe('TradingService', () => {
         TradeApplicationService,
         { provide: PrismaService, useValue: prisma },
         { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: OutboxService, useValue: { createEvent: jest.fn() } },
       ],
     }).compile();
 

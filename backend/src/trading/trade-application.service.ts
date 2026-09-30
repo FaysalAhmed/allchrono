@@ -13,6 +13,8 @@ import {
   TRADE_INCLUDE,
   TradeWithRelations,
 } from './domain/trade-projection';
+import { OutboxService } from '../events/outbox.service';
+import { DomainEvent } from '../events/domain-event.types';
 
 export type { TradeWithRelations } from './domain/trade-projection';
 
@@ -51,6 +53,7 @@ export class TradeApplicationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly outbox: OutboxService,
   ) {}
 
   setCachedTrade(trade: TradeWithRelations | null): void {
@@ -114,31 +117,46 @@ export class TradeApplicationService {
       grossPrice: params.grossPrice,
     });
 
-    const created = await this.prisma.trade.create({
-      data: {
-        watchId: params.watchId,
-        sellerId: params.sellerId,
-        buyerId: params.buyerId,
-        state: aggregate.getState(),
-        grossPrice: aggregate.getGrossPrice().getAmount(),
-        commission: aggregate.getCommission().getAmount(),
-        netPayout: aggregate.getNetPayout().getAmount(),
-      },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.trade.create({
+        data: {
+          watchId: params.watchId,
+          sellerId: params.sellerId,
+          buyerId: params.buyerId,
+          state: aggregate.getState(),
+          grossPrice: aggregate.getGrossPrice().getAmount(),
+          commission: aggregate.getCommission().getAmount(),
+          netPayout: aggregate.getNetPayout().getAmount(),
+        },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: created.id,
+        eventType: 'TRADE_CREATED',
+        payload: {
+          tradeId: created.id,
+          sellerId: params.sellerId,
+          buyerId: params.buyerId,
+          watchId: params.watchId,
+          grossPrice: aggregate.getGrossPrice().getAmount(),
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.created',
+        new TradeCreatedEvent(
+          created.id,
+          params.sellerId,
+          params.buyerId,
+          params.watchId,
+          aggregate.getGrossPrice().getAmount(),
+        ),
+      );
+
+      return created;
     });
-
-    this.eventEmitter.emit(
-      'trade.created',
-      new TradeCreatedEvent(
-        created.id,
-        params.sellerId,
-        params.buyerId,
-        params.watchId,
-        aggregate.getGrossPrice().getAmount(),
-      ),
-    );
-
-    return created;
   }
 
   async submitForAuth(
@@ -150,23 +168,37 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.submitForAuth();
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: { state: aggregate.getState() },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: tradeId },
+        data: { state: aggregate.getState() },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_SUBMITTED_FOR_AUTH',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+          callerId,
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          callerId,
+        ),
+      );
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        callerId,
-      ),
-    );
-
-    return updated;
   }
 
   async recordAuthVerdict(
@@ -197,6 +229,22 @@ export class TradeApplicationService {
         include: TRADE_INCLUDE,
       });
 
+      const eventType =
+        to === TradeState.AUTH_PASSED ? 'TRADE_AUTH_PASSED' : 'TRADE_AUTH_FAILED';
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType,
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: to,
+          verdict,
+          authenticatorId,
+        },
+      });
+
       this.eventEmitter.emit(
         'trade.state.changed',
         new TradeStateChangedEvent(tradeId, previousState, to, authenticatorId),
@@ -220,31 +268,47 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.markShipped(trackingNumber);
 
-    const updated = await this.prisma.trade.update({
-      where: { id: trade.id },
-      data: {
-        state: aggregate.getState(),
-        trackingNumber: aggregate.getTrackingNumber(),
-        shippedAt: aggregate.getShippedAt(),
-      },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: trade.id },
+        data: {
+          state: aggregate.getState(),
+          trackingNumber: aggregate.getTrackingNumber(),
+          shippedAt: aggregate.getShippedAt(),
+        },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_SHIPPED',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+          sellerId: trade.sellerId,
+          trackingNumber,
+          callerId,
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          callerId,
+        ),
+      );
+      this.eventEmitter.emit(
+        'trade.shipped',
+        new TradeShippedEvent(tradeId, trade.sellerId, trackingNumber),
+      );
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        callerId,
-      ),
-    );
-    this.eventEmitter.emit(
-      'trade.shipped',
-      new TradeShippedEvent(tradeId, trade.sellerId, trackingNumber),
-    );
-
-    return updated;
   }
 
   async markDelivered(tradeId: string): Promise<TradeWithRelations> {
@@ -253,34 +317,48 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.markDelivered();
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: {
-        state: aggregate.getState(),
-        deliveredAt: aggregate.getDeliveredAt(),
-        disputeDeadline: aggregate.getDisputeDeadline(),
-      },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: tradeId },
+        data: {
+          state: aggregate.getState(),
+          deliveredAt: aggregate.getDeliveredAt(),
+          disputeDeadline: aggregate.getDisputeDeadline(),
+        },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_DELIVERED',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+          disputeDeadline: aggregate.getDisputeDeadline()?.toISOString(),
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          undefined,
+        ),
+      );
+      this.eventEmitter.emit(
+        'trade.delivered',
+        new TradeDeliveredEvent(
+          tradeId,
+          aggregate.getDisputeDeadline() ?? new Date(),
+        ),
+      );
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        undefined,
-      ),
-    );
-    this.eventEmitter.emit(
-      'trade.delivered',
-      new TradeDeliveredEvent(
-        tradeId,
-        aggregate.getDisputeDeadline() ?? new Date(),
-      ),
-    );
-
-    return updated;
   }
 
   async dispute(
@@ -293,30 +371,46 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.dispute(reason);
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: {
-        state: aggregate.getState(),
-        disputeReason: aggregate.getDisputeReason(),
-      },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: tradeId },
+        data: {
+          state: aggregate.getState(),
+          disputeReason: aggregate.getDisputeReason(),
+        },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_DISPUTED',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+          buyerId: trade.buyerId,
+          reason,
+          callerId,
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          callerId,
+        ),
+      );
+      this.eventEmitter.emit(
+        'trade.disputed',
+        new TradeDisputedEvent(tradeId, trade.buyerId, reason),
+      );
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        callerId,
-      ),
-    );
-    this.eventEmitter.emit(
-      'trade.disputed',
-      new TradeDisputedEvent(tradeId, trade.buyerId, reason),
-    );
-
-    return updated;
   }
 
   async cancel(tradeId: string, callerId: string): Promise<TradeWithRelations> {
@@ -325,27 +419,41 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.cancel();
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: { state: aggregate.getState() },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: tradeId },
+        data: { state: aggregate.getState() },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_CANCELLED',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+          callerId,
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          callerId,
+        ),
+      );
+      this.eventEmitter.emit(
+        'trade.cancelled',
+        new TradeCancelledEvent(tradeId, callerId),
+      );
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        callerId,
-      ),
-    );
-    this.eventEmitter.emit(
-      'trade.cancelled',
-      new TradeCancelledEvent(tradeId, callerId),
-    );
-
-    return updated;
   }
 
   async expire(tradeId: string): Promise<TradeWithRelations> {
@@ -354,24 +462,37 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.expire();
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: { state: aggregate.getState() },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: tradeId },
+        data: { state: aggregate.getState() },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_EXPIRED',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          undefined,
+        ),
+      );
+      this.eventEmitter.emit('trade.expired', new TradeExpiredEvent(tradeId));
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        undefined,
-      ),
-    );
-    this.eventEmitter.emit('trade.expired', new TradeExpiredEvent(tradeId));
-
-    return updated;
   }
 
   async lostInTransit(tradeId: string): Promise<TradeWithRelations> {
@@ -380,27 +501,40 @@ export class TradeApplicationService {
     const previousState = aggregate.getState();
     aggregate.lostInTransit();
 
-    const updated = await this.prisma.trade.update({
-      where: { id: tradeId },
-      data: { state: aggregate.getState() },
-      include: TRADE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.trade.update({
+        where: { id: tradeId },
+        data: { state: aggregate.getState() },
+        include: TRADE_INCLUDE,
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_LOST_IN_TRANSIT',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: aggregate.getState(),
+        },
+      });
+
+      this.eventEmitter.emit(
+        'trade.state.changed',
+        new TradeStateChangedEvent(
+          tradeId,
+          previousState,
+          aggregate.getState(),
+          undefined,
+        ),
+      );
+      this.eventEmitter.emit(
+        'trade.lost_in_transit',
+        new TradeLostInTransitEvent(tradeId),
+      );
+
+      return updated;
     });
-
-    this.eventEmitter.emit(
-      'trade.state.changed',
-      new TradeStateChangedEvent(
-        tradeId,
-        previousState,
-        aggregate.getState(),
-        undefined,
-      ),
-    );
-    this.eventEmitter.emit(
-      'trade.lost_in_transit',
-      new TradeLostInTransitEvent(tradeId),
-    );
-
-    return updated;
   }
 
   async release(
@@ -435,6 +569,20 @@ export class TradeApplicationService {
           tradeId,
           sellerId: trade.sellerId,
           amount: trade.netPayout,
+        },
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_RELEASED',
+        payload: {
+          tradeId,
+          fromState: trade.state,
+          toState: TradeState.RELEASED,
+          sellerId: trade.sellerId,
+          netPayout: Number(trade.netPayout),
+          callerId,
         },
       });
 
@@ -572,6 +720,20 @@ export class TradeApplicationService {
 
       const response = formatTradeProjection(updated, callerId);
 
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: tradeId,
+        eventType: 'TRADE_FUNDED',
+        payload: {
+          tradeId,
+          fromState: previousState,
+          toState: TradeState.ESCROW_FUNDED,
+          buyerId: trade.buyerId,
+          amount,
+          callerId,
+        },
+      });
+
       return {
         replayed: updateResult.count === 0,
         data: response,
@@ -631,6 +793,19 @@ export class TradeApplicationService {
           tradeId: trade.id,
           buyerId: trade.buyerId,
           amount: refundAmount,
+        },
+      });
+
+      await this.outbox.createEvent(tx, {
+        aggregateType: 'TRADE',
+        aggregateId: trade.id,
+        eventType: 'TRADE_REFUNDED',
+        payload: {
+          tradeId: trade.id,
+          fromState: from,
+          toState: newState,
+          buyerId: trade.buyerId,
+          amount: Number(refundAmount),
         },
       });
 

@@ -16,6 +16,26 @@ services:
       timeout: 5s
       retries: 5
 
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.1
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=256M
+      - --reserve-memory=0
+      - --set-as=default-overprovisioned
+    ports:
+      - "${HOST_PORT_KAFKA:-9092}:9092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build:
       context: ./backend
@@ -37,8 +57,13 @@ services:
         CLYeise7ZuCvVeZzyZ8MkuuY1AGhRANCAAQLnyKjEItfBcec8VdkRzHSGpIJE7+p
         F6wtr7JIa8uPR9vRtEQ3cCpLeQD6rQsDB/MKSG9jTKhhQ6+yL7FUmDRI
         -----END PRIVATE KEY-----
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_CLIENT_ID: allchrono-backend
+      OUTBOX_POLL_INTERVAL_MS: "2000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redpanda:
         condition: service_healthy
     command: sh -c "npx prisma migrate deploy && node dist/main"
 
@@ -61,3 +86,4 @@ services:
 
 volumes:
   postgres_data:
+  redpanda_data:
