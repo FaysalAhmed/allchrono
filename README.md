@@ -1,4 +1,5 @@
 # AllChrono — Secondary Luxury Watch Platform
+## Take home project 
 
 AllChrono provides trusted infrastructure for the secondary luxury watch market, featuring a regulated escrow pipeline, authentication verification, and an append-only cryptographic watch passport ledger.
 
